@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi coche">
+<meta name="theme-color" content="#1d4ed8">
+<title>Dónde aparqué</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231d4ed8'/%3E%3Ctext x='50' y='72' font-size='64' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%231d4ed8'/%3E%3Ctext x='50' y='72' font-size='64' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0d1220);--card:light-dark(#fff,#18203a);--ink:light-dark(#0f172a,#eef2ff);--mute:light-dark(#5b6478,#9aa6c4);--blue:#1d4ed8;--blue2:#3b82f6;--ok:#16a34a;--line:light-dark(#e3e7f0,#263050)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:calc(env(safe-area-inset-top,0px) + 20px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+h1{font-size:30px;line-height:1.1;margin:4px 0 0}
+.sub{color:var(--mute);margin:0}
+#park{appearance:none;border:0;border-radius:28px;background:linear-gradient(160deg,var(--blue2),var(--blue));color:#fff;font-family:inherit;font-weight:700;font-size:26px;line-height:1.15;padding:34px 20px;width:100%;box-shadow:0 10px 30px rgba(29,78,216,.35);display:grid;place-items:center;gap:10px;cursor:pointer}
+#park:active{transform:scale(.98)}
+#park:disabled{opacity:.7}
+#park svg{width:64px;height:64px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.card h2{font-size:15px;color:var(--mute);font-weight:600;margin:0 0 6px}
+.big{font-size:22px;font-weight:700;margin:0}
+.meta{color:var(--mute);font-size:15px;margin:4px 0 0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+a.btn,button.btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;font-family:inherit;font-weight:600;font-size:16px;text-decoration:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;padding:0 12px;text-align:center}
+a.btn.main{background:var(--ok);border-color:var(--ok);color:#fff;grid-column:1/-1;font-size:18px;min-height:58px}
+label{display:block;font-size:15px;color:var(--mute);margin:14px 0 6px}
+input{width:100%;font-family:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#msg{min-height:1.5em;text-align:center;font-weight:600;margin:0}
+#msg.err{color:#dc2626}#msg.ok{color:var(--ok)}
+.empty{text-align:center;color:var(--mute)}
+.dist{font-size:34px;font-weight:800;margin:6px 0 0}
+small{color:var(--mute);display:block;text-align:center;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>¿Dónde está mi coche?</h1>
+    <p class="sub">Pulsa el botón al aparcar y lo encontrarás después.</p>
+  </div>
+
+  <button id="park" type="button">
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M32 4C21 4 12 12.8 12 24c0 15 20 36 20 36s20-21 20-36C52 12.8 43 4 32 4Z" fill="#fff"/><text x="32" y="33" text-anchor="middle" font-size="22" font-weight="800" fill="#1d4ed8" font-family="Arial">P</text></svg>
+    <span id="parkTxt">He aparcado aquí</span>
+  </button>
+  <p id="msg" role="status"></p>
+
+  <section class="card" id="saved" hidden>
+    <h2>Tu coche está en</h2>
+    <p class="big" id="when"></p>
+    <p class="meta" id="coords"></p>
+    <p class="dist" id="dist"></p>
+    <div class="row">
+      <a class="btn main" id="go" href="#" target="_blank" rel="noopener">Llévame al coche</a>
+      <a class="btn" id="apple" href="#" target="_blank" rel="noopener">Apple Maps</a>
+      <button class="btn" id="refresh" type="button">¿A qué distancia?</button>
+    </div>
+    <label for="note">Nota (planta, plaza, calle…)</label>
+    <input id="note" type="text" placeholder="Ej.: planta -2, plaza 45">
+  </section>
+
+  <section class="card empty" id="none">Todavía no has guardado ningún aparcamiento.</section>
+
+  <button class="btn" id="clear" type="button" hidden>Borrar aparcamiento guardado</button>
+  <small>La ubicación se guarda solo en este móvil.</small>
+</main>
+
+<script>
+{
+const KEY='donde-aparque-v1';
+const $=id=>document.getElementById(id);
+let spot=null;
+try{spot=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+
+function save(){try{spot?localStorage.setItem(KEY,JSON.stringify(spot)):localStorage.removeItem(KEY)}catch(e){}}
+function msg(t,c){$('msg').textContent=t;$('msg').className=c||''}
+function fmtDist(m){return m<1000?Math.round(m)+' m':(m/1000).toFixed(m<10000?1:0).replace('.',',')+' km'}
+function haversine(a,b,c,d){const R=6371e3,r=x=>x*Math.PI/180;const dl=r(c-a),dn=r(d-b);const h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+
+function render(){
+  $('saved').hidden=!spot;$('none').hidden=!!spot;$('clear').hidden=!spot;
+  if(!spot)return;
+  const d=new Date(spot.t);
+  const today=new Date().toDateString()===d.toDateString();
+  const hora=d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+  $('when').textContent=(today?'Hoy':d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))+' a las '+hora;
+  $('coords').textContent='Precisión aprox. '+Math.round(spot.acc)+' m · '+spot.lat.toFixed(5)+', '+spot.lng.toFixed(5);
+  $('go').href='https://www.google.com/maps/dir/?api=1&destination='+spot.lat+','+spot.lng+'&travelmode=walking';
+  $('apple').href='https://maps.apple.com/?daddr='+spot.lat+','+spot.lng+'&dirflg=w';
+  $('note').value=spot.note||'';
+}
+
+function locate(opts){
+  return new Promise((res,rej)=>{
+    if(!('geolocation' in navigator))return rej(new Error('Este navegador no permite la ubicación.'));
+    navigator.geolocation.getCurrentPosition(res,e=>rej(new Error(
+      e.code===1?'Has denegado el permiso de ubicación. Actívalo en los ajustes del navegador.':
+      e.code===3?'Tardaba demasiado en encontrar la señal GPS. Inténtalo otra vez.':'No he podido obtener la ubicación.')),opts);
+  });
+}
+
+$('park').addEventListener('click',async()=>{
+  if(spot&&!confirmBox())return;
+  await doPark();
+});
+
+async function doPark(){
+  $('park').disabled=true;$('parkTxt').textContent='Buscando GPS…';msg('');
+  try{
+    const p=await locate({enableHighAccuracy:true,timeout:20000,maximumAge:0});
+    spot={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now(),note:''};
+    save();render();msg('¡Guardado! Ya puedes irte tranquilo/a.','ok');$('dist').textContent='';
+    try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
+  }catch(e){msg(e.message,'err')}
+  $('park').disabled=false;$('parkTxt').textContent='He aparcado aquí';
+}
+
+let armed=false,armTimer;
+function confirmBox(){
+  if(armed){armed=false;clearTimeout(armTimer);return true}
+  armed=true;msg('Pulsa otra vez para sustituir el aparcamiento anterior.','');
+  armTimer=setTimeout(()=>{armed=false;msg('')},4000);return false;
+}
+
+$('refresh').addEventListener('click',async()=>{
+  $('dist').textContent='Calculando…';
+  try{const p=await locate({enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    $('dist').textContent='Estás a '+fmtDist(haversine(p.coords.latitude,p.coords.longitude,spot.lat,spot.lng));
+  }catch(e){$('dist').textContent='';msg(e.message,'err')}
+});
+
+$('note').addEventListener('input',e=>{if(spot){spot.note=e.target.value;save()}});
+
+let clearArmed=false;
+$('clear').addEventListener('click',()=>{
+  if(!clearArmed){clearArmed=true;$('clear').textContent='Pulsa otra vez para borrar';setTimeout(()=>{clearArmed=false;$('clear').textContent='Borrar aparcamiento guardado'},4000);return}
+  spot=null;save();render();msg('Aparcamiento borrado.');clearArmed=false;$('clear').textContent='Borrar aparcamiento guardado';
+});
+
+render();
+
+// Abrir con …/index.html#aparcar (desde la automatización del Bluetooth) guarda la ubicación al instante
+if(location.hash==='#aparcar'){
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  doPark();
+}
+}
+</script>
+</body>
+</html>
