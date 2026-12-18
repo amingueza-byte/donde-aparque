@@ -57,8 +57,8 @@ small{color:var(--mute);display:block;text-align:center;font-size:13px}
     <p class="meta" id="coords"></p>
     <p class="dist" id="dist"></p>
     <div class="row">
-      <a class="btn main" id="go" href="#" target="_blank" rel="noopener">Llévame al coche</a>
-      <a class="btn" id="apple" href="#" target="_blank" rel="noopener">Apple Maps</a>
+      <a class="btn main" id="go" href="#">Llévame al coche</a>
+      <a class="btn" id="apple" href="#">Ver en el mapa</a>
       <button class="btn" id="refresh" type="button">¿A qué distancia?</button>
     </div>
     <label for="note">Nota (planta, plaza, calle…)</label>
@@ -91,8 +91,10 @@ function render(){
   const hora=d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
   $('when').textContent=(today?'Hoy':d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))+' a las '+hora;
   $('coords').textContent='Precisión aprox. '+Math.round(spot.acc)+' m · '+spot.lat.toFixed(5)+', '+spot.lng.toFixed(5);
-  $('go').href='https://www.google.com/maps/dir/?api=1&destination='+spot.lat+','+spot.lng+'&travelmode=walking';
-  $('apple').href='https://maps.apple.com/?daddr='+spot.lat+','+spot.lng+'&dirflg=w';
+  const ll=spot.lat+','+spot.lng, android=/Android/i.test(navigator.userAgent), ios=/iPhone|iPad/i.test(navigator.userAgent);
+  // En Android abre directamente la navegación a pie de la app Google Maps
+  $('go').href=android?'google.navigation:q='+ll+'&mode=w':'https://www.google.com/maps/dir/?api=1&destination='+ll+'&travelmode=walking';
+  $('apple').href=android?'geo:'+ll+'?q='+ll+'(Mi coche)':ios?'https://maps.apple.com/?q=Mi%20coche&ll='+ll:'https://www.google.com/maps/search/?api=1&query='+ll;
   $('note').value=spot.note||'';
 }
 
