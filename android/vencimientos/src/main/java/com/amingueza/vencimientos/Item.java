@@ -4,23 +4,21 @@ import org.json.JSONObject;
 
 import java.util.Calendar;
 
-/** Un vencimiento: ITV, seguro, DNI… */
+/** Un vencimiento. */
 final class Item {
-    static final int[] OFFSETS = {30, 7, 1, 0};   // días antes en los que se avisa
-
     long id;
     String name = "";
     String cat = "otro";
     long due;            // medianoche del día que vence
     int repeatMonths;    // 0 = no se repite
     String note = "";
-    int notified;        // bits de OFFSETS ya avisados
+    int notified;        // bits de Cat.ALL_OFFSETS ya avisados
 
     JSONObject toJson() {
         JSONObject o = new JSONObject();
         try {
             o.put("id", id).put("name", name).put("cat", cat).put("due", due)
-                    .put("rep", repeatMonths).put("note", note).put("ntf", notified);
+                    .put("rep", repeatMonths).put("note", note).put("ntf2", notified);
         } catch (Exception ignored) { }
         return o;
     }
@@ -33,7 +31,8 @@ final class Item {
         i.due = o.optLong("due");
         i.repeatMonths = o.optInt("rep");
         i.note = o.optString("note");
-        i.notified = o.optInt("ntf");
+        if (o.has("ntf2")) i.notified = o.optInt("ntf2");
+        else i.resetNotified();          // datos de la versión anterior
         return i;
     }
 
@@ -47,13 +46,12 @@ final class Item {
         return c.getTimeInMillis();
     }
 
-    /** Días que faltan (negativo si ya venció). */
     int daysLeft() {
         long today = midnight(System.currentTimeMillis());
         return (int) Math.round((midnight(due) - today) / 86_400_000.0);
     }
 
-    /** Momento del aviso «off» días antes, a las 10:00. */
+    /** Aviso «off» días antes, a las 10:00. */
     long reminderAt(int off) {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(due);
@@ -65,20 +63,24 @@ final class Item {
         return c.getTimeInMillis();
     }
 
-    /** Pasa a la siguiente fecha (renovado). */
+    static int bit(int off) {
+        for (int k = 0; k < Cat.ALL_OFFSETS.length; k++) if (Cat.ALL_OFFSETS[k] == off) return 1 << k;
+        return 0;
+    }
+
     void renew() {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(due);
         long today = midnight(System.currentTimeMillis());
         do { c.add(Calendar.MONTH, Math.max(1, repeatMonths)); } while (c.getTimeInMillis() < today);
         due = midnight(c.getTimeInMillis());
-        notified = 0;
+        resetNotified();
     }
 
-    /** Al cambiar la fecha a mano, marca como ya avisados los avisos que quedan en el pasado. */
+    /** Marca como hechos los avisos que ya quedan en el pasado. */
     void resetNotified() {
         notified = 0;
         long now = System.currentTimeMillis();
-        for (int k = 0; k < OFFSETS.length; k++) if (reminderAt(OFFSETS[k]) <= now) notified |= (1 << k);
+        for (int off : Cat.ALL_OFFSETS) if (reminderAt(off) <= now) notified |= bit(off);
     }
 }

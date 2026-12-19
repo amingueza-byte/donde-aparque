@@ -14,13 +14,12 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Avisos: 30 días antes, 7 días antes, el día anterior y el mismo día, a las 10:00. */
+/** Avisos a las 10:00, según los días que marque cada categoría. */
 final class Reminders {
     static final String CH = "vencimientos";
     static final String ACTION = "com.amingueza.vencimientos.AVISO";
     static final Locale ES = new Locale("es", "ES");
 
-    /** Envía los avisos que tocan ahora y programa el siguiente. */
     static void run(Context c) {
         Store st = new Store(c);
         List<Item> items = st.all();
@@ -28,19 +27,21 @@ final class Reminders {
         long next = Long.MAX_VALUE;
         boolean changed = false;
         for (Item it : items) {
-            int fire = -1;
-            for (int k = 0; k < Item.OFFSETS.length; k++) {
-                if ((it.notified & (1 << k)) != 0) continue;
-                long at = it.reminderAt(Item.OFFSETS[k]);
+            Cat cat = st.catOrOther(it.cat);
+            int fired = -1;
+            for (int off : cat.offsets) {
+                int bit = Item.bit(off);
+                if ((it.notified & bit) != 0) continue;
+                long at = it.reminderAt(off);
                 if (at <= now) {
-                    fire = k;                        // el más reciente de los que ya tocaban
-                    it.notified |= (1 << k);
+                    it.notified |= bit;
                     changed = true;
+                    if (fired < 0 || off < fired) fired = off;
                 } else if (at < next) {
                     next = at;
                 }
             }
-            if (fire >= 0 && it.daysLeft() >= -1) notify(c, it);
+            if (fired >= 0 && it.daysLeft() >= -1) notify(c, it, cat, fired);
         }
         if (changed) st.saveAll(items);
         schedule(c, next);
@@ -71,22 +72,42 @@ final class Reminders {
     }
 
     static String date(long t) { return new SimpleDateFormat("d 'de' MMMM 'de' yyyy", ES).format(new Date(t)); }
+    static String shortDate(long t) { return new SimpleDateFormat("d MMM yyyy", ES).format(new Date(t)).replace(".", ""); }
+    static String dayMonth(long t) { return new SimpleDateFormat("d 'de' MMMM", ES).format(new Date(t)); }
 
-    private static void notify(Context c, Item it) {
+    /** Consejo según la categoría y lo que falta. */
+    static String tip(Item it, Cat cat) {
+        int d = it.daysLeft();
+        if (d < 0) return "Ya ha vencido.";
+        switch (cat.id) {
+            case "certificado":
+                return d <= 60 ? "Ya puedes renovarlo en la web de la FNMT." : "Podrás renovarlo desde el " + dayMonth(it.due - 60L * 86_400_000L) + ".";
+            case "dni": case "pasaporte": return "Pide cita previa con tiempo.";
+            case "itv": case "boca": return d <= 45 ? "Pide cita estos días." : "";
+            case "seguro": return d <= 45 ? "Compara ofertas antes de que se renueve solo." : "";
+            case "medicacion": return d <= 30 ? "Pide la receta o repón la medicación." : "";
+            default: return "";
+        }
+    }
+
+    private static void notify(Context c, Item it, Cat cat, int off) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         NotificationChannel ch = new NotificationChannel(CH, "Vencimientos", NotificationManager.IMPORTANCE_HIGH);
         ch.setDescription("Avisos antes de que venza algo");
         nm.createNotificationChannel(ch);
         PendingIntent open = PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        String title = it.name + ": " + when(it);
-        String text = "Fecha: " + date(it.due) + (it.note.isEmpty() ? "" : ". " + it.note);
+        String title = "certificado".equals(cat.id) && off == 60
+                ? "Ya puedes renovar tu certificado digital"
+                : it.name + ": " + when(it);
+        String tip = tip(it, cat);
+        String text = "Vence el " + date(it.due) + "." + (tip.isEmpty() ? "" : " " + tip) + (it.note.isEmpty() ? "" : " " + it.note);
         Notification n = new Notification.Builder(c, CH)
                 .setSmallIcon(R.drawable.ic_notif)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
-                .setColor(0xFFE8743B)
+                .setColor(cat.ink())
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build();
