@@ -1,11 +1,23 @@
 <resources>
-    <color name="bg">#0D1220</color>
-    <color name="card">#18203A</color>
-    <color name="ink">#EEF2FF</color>
-    <color name="mute">#9AA6C4</color>
-    <color name="line">#263050</color>
-    <color name="blue">#1D4ED8</color>
-    <color name="blue2">#3B82F6</color>
-    <color name="green">#16A34A</color>
-    <color name="red">#F87171</color>
+    <color name="bg">#141218</color>
+    <color name="card">#211F26</color>
+    <color name="ink">#E6E0E9</color>
+    <color name="mute">#CAC4D0</color>
+    <color name="line">#36343B</color>
+    <color name="white">#FFFFFF</color>
+    <color name="btn">#2B2930</color>
+    <color name="lav">#4F378B</color>
+    <color name="lavInk">#EADDFF</color>
+    <color name="sky1">#1F3B63</color>
+    <color name="sky2">#173055</color>
+    <color name="skyInk">#D6E8FF</color>
+    <color name="pin">#8AB4F8</color>
+    <color name="mint">#1F4D33</color>
+    <color name="mintInk">#CDEFD9</color>
+    <color name="peach">#5A3418</color>
+    <color name="peachInk">#FFE0CC</color>
+    <color name="green">#7FD8A0</color>
+    <color name="red">#FFB4AB</color>
+    <color name="blue">#8AB4F8</color>
+    <color name="blue2">#8AB4F8</color>
 </resources>

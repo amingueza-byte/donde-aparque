@@ -65,7 +65,10 @@ public class MainActivity extends Activity {
     private static final Locale ES = new Locale("es", "ES");
 
     private Store store;
-    private Button btnPark, btnCar, btnPerms, btnBattery, btnAutostart, btnClear;
+    private TextView btnPark;
+    private View parkCard, zoneBox;
+    private ImageView ivArrow, ivAutoIcon;
+    private Button btnCar, btnPerms, btnBattery, btnAutostart, btnClear;
     private TextView tvMsg, tvWhen, tvMeta, tvDist, tvNone, tvCar, tvPerms;
     private View cardSaved;
     private EditText etNote;
@@ -76,7 +79,7 @@ public class MainActivity extends Activity {
     private long photoStamp = -1;
     private String pendingZone = null;
     private View autoBody;
-    private TextView tvArrow, tvAutoSummary;
+    private TextView tvAutoSummary;
     /** null = decide la app (plegado si todo está configurado); true/false = lo ha elegido la usuaria. */
     private Boolean autoOpen = null;
     private TextView tvAddr, tvCity;
@@ -92,6 +95,10 @@ public class MainActivity extends Activity {
         Notif.channels(this);
 
         btnPark = findViewById(R.id.btnPark);
+        parkCard = findViewById(R.id.parkCard);
+        zoneBox = findViewById(R.id.zoneBox);
+        ivArrow = findViewById(R.id.ivArrow);
+        ivAutoIcon = findViewById(R.id.ivAutoIcon);
         btnCar = findViewById(R.id.btnCar);
         btnPerms = findViewById(R.id.btnPerms);
         btnBattery = findViewById(R.id.btnBattery);
@@ -116,7 +123,6 @@ public class MainActivity extends Activity {
         tvAddr = findViewById(R.id.tvAddr);
         tvCity = findViewById(R.id.tvCity);
         autoBody = findViewById(R.id.autoBody);
-        tvArrow = findViewById(R.id.tvArrow);
         tvAutoSummary = findViewById(R.id.tvAutoSummary);
         findViewById(R.id.autoHeader).setOnClickListener(v -> {
             autoOpen = autoBody.getVisibility() != View.VISIBLE;
@@ -138,7 +144,7 @@ public class MainActivity extends Activity {
             if (!ignoreSwitch) store.setAutoClear(on);
         });
 
-        btnPark.setOnClickListener(v -> onParkPressed());
+        parkCard.setOnClickListener(v -> onParkPressed());
         findViewById(R.id.btnGo).setOnClickListener(v -> showMap());
         btnClear.setOnClickListener(v -> confirm("¿Borrar el aparcamiento guardado?", "Borrar", () -> {
             store.clearSpot();
@@ -220,14 +226,14 @@ public class MainActivity extends Activity {
             return;
         }
         busy = true;
-        btnPark.setEnabled(false);
+        parkCard.setEnabled(false);
         btnPark.setText("Buscando GPS…");
         msg("", false);
         Fixer.get(this, 40_000,
                 acc -> btnPark.setText("Afinando… " + Math.round(acc) + " m"),
                 loc -> {
             busy = false;
-            btnPark.setEnabled(true);
+            parkCard.setEnabled(true);
             btnPark.setText("He aparcado aquí");
             if (loc == null) {
                 msg("No he podido obtener la ubicación. Comprueba que la ubicación del móvil está activada e inténtalo otra vez.", true);
@@ -329,10 +335,10 @@ public class MainActivity extends Activity {
             ivPhoto.setVisibility(View.GONE);
             ivPhoto.setImageDrawable(null);
             photoStamp = -1;
-            btnPhoto.setText("Hacer foto del sitio");
+            btnPhoto.setText("Hacer foto");
             return;
         }
-        btnPhoto.setText("Repetir la foto");
+        btnPhoto.setText("Repetir foto");
         ivPhoto.setVisibility(View.VISIBLE);
         if (f.lastModified() == photoStamp) return;
         photoStamp = f.lastModified();
@@ -638,9 +644,8 @@ public class MainActivity extends Activity {
             String hora = new SimpleDateFormat("HH:mm", ES).format(new Date(t));
             String dia = DateUtils.isToday(t) ? "Hoy" : new SimpleDateFormat("EEEE d 'de' MMMM", ES).format(new Date(t));
             dia = dia.substring(0, 1).toUpperCase(ES) + dia.substring(1);
-            tvWhen.setText(dia + " a las " + hora);
-            tvMeta.setText((store.wasAuto() ? "Guardado automáticamente · " : "")
-                    + "precisión aprox. " + Math.round(store.acc()) + " m");
+            tvWhen.setText(dia + ", " + hora);
+            tvMeta.setText((store.wasAuto() ? "Automático" : "Manual") + " · " + Math.round(store.acc()) + " m");
             if (!etNote.hasFocus() && !etNote.getText().toString().equals(store.note())) {
                 etNote.setText(store.note());
             }
@@ -650,15 +655,17 @@ public class MainActivity extends Activity {
             if (z != null) {
                 long paid = store.paidUntil(), al = store.alarmAt();
                 boolean expired = paid <= System.currentTimeMillis();
-                String zt = (z.equals("naranja") ? "Zona naranja" : "Zona azul") + " · pagado hasta " + Zona.cuando(paid)
-                        + (expired ? "\nEl tique ha caducado." : al > 0 ? "\nAlarma «Atención coche» " + Zona.cuando(al) : "");
+                String head = (z.equals("naranja") ? "Zona naranja" : "Zona azul") + " · hasta " + Zona.cuando(paid);
+                String sub = expired ? "El tique ha caducado" : al > 0 ? "Alarma «Atención coche» " + Zona.cuando(al) : "";
+                android.text.SpannableString zt = new android.text.SpannableString(head + (sub.isEmpty() ? "" : "\n" + sub));
+                zt.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, head.length(), 0);
                 tvZone.setText(zt);
-                tvZone.setVisibility(View.VISIBLE);
-                btnZone.setText("Cambiar la hora");
+                zoneBox.setVisibility(View.VISIBLE);
+                btnZone.setText("Cambiar hora");
                 btnZoneOff.setVisibility(View.VISIBLE);
             } else {
-                tvZone.setVisibility(View.GONE);
-                btnZone.setText("Aviso de zona azul o naranja");
+                zoneBox.setVisibility(View.GONE);
+                btnZone.setText("Zona azul o naranja");
                 btnZoneOff.setVisibility(View.GONE);
             }
         }
@@ -691,15 +698,17 @@ public class MainActivity extends Activity {
         boolean ready = store.auto() && car != null && allOk && bat;
         boolean open = autoOpen != null ? autoOpen : !ready;
         autoBody.setVisibility(open ? View.VISIBLE : View.GONE);
-        tvArrow.setText(open ? "▴" : "▾");
+        ivArrow.setRotation(open ? 180f : 0f);
+        ivAutoIcon.setImageResource(ready ? R.drawable.ic_check : R.drawable.ic_warn);
+        ivAutoIcon.setBackgroundResource(ready ? R.drawable.bg_circle_mint : R.drawable.bg_circle_peach);
         String summary;
         if (!store.auto()) summary = "Desactivado. Toca para configurarlo.";
         else if (car == null) summary = "Falta elegir el coche. Toca para configurarlo.";
         else if (!ready) summary = "Activado con " + car + ", pero falta algún permiso. Toca para revisarlo.";
-        else summary = "✓ Activado con " + car + ". Todo listo.";
+        else summary = "Activado con «" + car + "» · Todo listo";
         tvAutoSummary.setText(summary);
-        tvAutoSummary.setTextColor(getColor(ready ? R.color.green : R.color.mute));
-        tvAutoSummary.setVisibility(open ? View.GONE : View.VISIBLE);
+        tvAutoSummary.setTextColor(getColor(R.color.mute));
+
     }
 
     private boolean line(StringBuilder sb, String what, boolean ok) {
@@ -718,6 +727,7 @@ public class MainActivity extends Activity {
 
     private void msg(String text, boolean error) {
         tvMsg.setText(text);
+        tvMsg.setVisibility(text == null || text.isEmpty() ? View.GONE : View.VISIBLE);
         tvMsg.setTextColor(getColor(error ? R.color.red : R.color.green));
     }
 
