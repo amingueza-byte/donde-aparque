@@ -1,0 +1,122 @@
+package com.amingueza.mamaestabien;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.security.SecureRandom;
+import java.util.Calendar;
+
+/** Configuración y estado, guardados en el móvil. */
+final class Cfg {
+    static final String MAMA = "mama";
+    static final String YO = "yo";
+    static final long MIN = 60_000L;
+    /** Un «Estoy bien» pulsado hasta 30 min antes del aviso también cuenta. */
+    static final long EARLY = 30 * MIN;
+
+    private final SharedPreferences p;
+
+    Cfg(Context c) { p = c.getApplicationContext().getSharedPreferences("cfg", Context.MODE_PRIVATE); }
+
+    String mode() { return p.getString("mode", null); }
+    void setMode(String m) { p.edit().putString("mode", m).apply(); }
+
+    /** Código privado que une los dos móviles. */
+    String code() { return p.getString("code", null); }
+    void setCode(String c) { p.edit().putString("code", c).apply(); }
+    String ensureCode() {
+        String c = code();
+        if (c == null) {
+            String abc = "abcdefghjkmnpqrstuvwxyz23456789";
+            SecureRandom r = new SecureRandom();
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 16; i++) sb.append(abc.charAt(r.nextInt(abc.length())));
+            c = sb.toString();
+            setCode(c);
+        }
+        return c;
+    }
+    static String clean(String s) {
+        return s == null ? "" : s.toLowerCase().replaceAll("[^a-z0-9]", "");
+    }
+    static String pretty(String c) {
+        if (c == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < c.length(); i++) {
+            if (i > 0 && i % 4 == 0) sb.append('-');
+            sb.append(Character.toUpperCase(c.charAt(i)));
+        }
+        return sb.toString();
+    }
+    String topic() { return code() == null ? null : "mamaok" + code(); }
+
+    /** Horas de los avisos, en minutos desde medianoche. */
+    int t1() { return p.getInt("t1", 12 * 60); }
+    int t2() { return p.getInt("t2", 20 * 60); }
+    void setTimes(int a, int b) { p.edit().putInt("t1", Math.min(a, b)).putInt("t2", Math.max(a, b)).apply(); }
+
+    /** Minutos de margen antes de avisarme si mamá no responde. */
+    int margin() { return p.getInt("margin", 60); }
+    void setMargin(int m) { p.edit().putInt("margin", m).apply(); }
+
+    String phone() { return p.getString("phone", ""); }
+    void setPhone(String s) { p.edit().putString("phone", s).apply(); }
+
+    // ---- estado del móvil de mamá ----
+    long lastPress() { return p.getLong("lastPress", 0); }
+    void setLastPress(long t) { p.edit().putLong("lastPress", t).apply(); }
+    long pending() { return p.getLong("pending", 0); }
+    void setPending(long t) { p.edit().putLong("pending", t).apply(); }
+    long lastSent() { return p.getLong("lastSent", 0); }
+    void setLastSent(long t) { p.edit().putLong("lastSent", t).apply(); }
+    boolean answered(long slot) { return lastPress() >= slot - EARLY; }
+
+    // ---- estado de mi móvil ----
+    long lastOk() { return p.getLong("lastOk", 0); }
+    void setLastOk(long t) { if (t > lastOk()) p.edit().putLong("lastOk", t).apply(); }
+    long resolved() { return p.getLong("resolved", 0); }
+    void setResolved(long slot) { p.edit().putLong("resolved", slot).apply(); }
+    long alerted() { return p.getLong("alerted", 0); }
+    void setAlerted(long slot) { p.edit().putLong("alerted", slot).apply(); }
+
+    long showSlot() { return p.getLong("showSlot", 0); }
+    void setShowSlot(long s) { p.edit().putLong("showSlot", s).apply(); }
+
+    // ---- horarios ----
+    private static long at(long dayRef, int minutes, int addDays) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(dayRef);
+        c.add(Calendar.DAY_OF_YEAR, addDays);
+        c.set(Calendar.HOUR_OF_DAY, minutes / 60);
+        c.set(Calendar.MINUTE, minutes % 60);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis();
+    }
+
+    /** Primer aviso a partir de «from» (incluido). */
+    long nextSlot(long from) {
+        long best = Long.MAX_VALUE;
+        for (int d = 0; d <= 1; d++)
+            for (int m : new int[]{t1(), t2()}) {
+                long s = at(from, m, d);
+                if (s >= from && s < best) best = s;
+            }
+        return best;
+    }
+
+    /** Último aviso que ya ha llegado (≤ now). */
+    long prevSlot(long now) {
+        long best = 0;
+        for (int d = -1; d <= 0; d++)
+            for (int m : new int[]{t1(), t2()}) {
+                long s = at(now, m, d);
+                if (s <= now && s > best) best = s;
+            }
+        return best;
+    }
+
+    static String hhmm(int minutes) {
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60);
+    }
+}

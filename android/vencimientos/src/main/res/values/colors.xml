@@ -1,0 +1,25 @@
+<resources>
+    <color name="bg">#FDF8FD</color>
+    <color name="card">#F5EFF7</color>
+    <color name="ink">#1D1B20</color>
+    <color name="mute">#605D66</color>
+    <color name="line">#E2DAE7</color>
+    <color name="white">#FFFFFF</color>
+    <color name="btn">#FFFFFF</color>
+    <color name="lav">#EADDFF</color>
+    <color name="lavInk">#21005D</color>
+    <color name="sky1">#DCEBFF</color>
+    <color name="sky2">#C9DEFF</color>
+    <color name="skyInk">#0B3A75</color>
+    <color name="pin">#2F6FD6</color>
+    <color name="mint">#CDEFD9</color>
+    <color name="mintInk">#0F3D24</color>
+    <color name="peach">#FFE0CC</color>
+    <color name="peachInk">#5C2400</color>
+    <color name="green">#1E7A45</color>
+    <color name="red">#C62828</color>
+    <color name="blue">#2F6FD6</color>
+    <color name="blue2">#2F6FD6</color>
+    <color name="coral">#FFDAD6</color>
+    <color name="coralInk">#8C1D18</color>
+</resources>

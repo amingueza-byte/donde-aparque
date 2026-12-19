@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "DondeAparque"
-include ':app'
+include ':app', ':mama', ':vencimientos'

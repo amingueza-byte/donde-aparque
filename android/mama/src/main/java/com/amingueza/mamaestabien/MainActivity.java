@@ -1,0 +1,540 @@
+package com.amingueza.mamaestabien;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.NotificationManager;
+import android.app.TimePickerDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.text.format.DateUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.IOException;
+
+/** Pantalla principal: elegir el tipo de móvil, vincular, horarios y permisos. */
+public class MainActivity extends Activity {
+    private static final int RQ_NOTIF = 1;
+
+    private Cfg f;
+    private LinearLayout col;
+    private int ink, mute, card, line;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        f = new Cfg(this);
+        Notif.channels(this);
+        ink = getColor(R.color.ink);
+        mute = getColor(R.color.mute);
+        card = getColor(R.color.card);
+        line = getColor(R.color.line);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(getColor(R.color.bg));
+        sv.setFillViewport(true);
+        col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(20);
+        col.setPadding(p, p, p, dp(32));
+        sv.addView(col);
+        setContentView(sv);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Sched.plan(this);
+        render();
+    }
+
+    // ================= Pantalla =================
+
+    private void render() {
+        col.removeAllViews();
+        header();
+        String mode = f.mode();
+        if (mode == null) chooser();
+        else if (Cfg.YO.equals(mode)) myPhone();
+        else momPhone();
+        if (mode != null) {
+            timesCard();
+            permsCard();
+            Button change = Ui.button(this, "Cambiar el tipo de móvil", Color.TRANSPARENT, mute, 18, 14, 0);
+            change.setOnClickListener(v -> confirm("¿Cambiar el tipo de móvil? Tendrás que volver a configurarlo.", "Cambiar", () -> {
+                f.setMode(null);
+                Sched.plan(this);
+                render();
+            }));
+            LinearLayout.LayoutParams lp = wrap(dp(48));
+            lp.gravity = Gravity.CENTER_HORIZONTAL;
+            lp.topMargin = dp(10);
+            col.addView(change, lp);
+        }
+    }
+
+    private void header() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView t = Ui.text(this, "Mamá está bien", 30, ink, false);
+        row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView heart = new ImageView(this);
+        heart.setImageResource(R.drawable.ic_heart);
+        heart.setBackground(Ui.round(this, getColor(R.color.lav), 999));
+        heart.setPadding(dp(12), dp(12), dp(12), dp(12));
+        row.addView(heart, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        col.addView(row);
+    }
+
+    // ---------- Primera vez ----------
+
+    private void chooser() {
+        TextView q = Ui.text(this, "¿En qué móvil estás instalando la app?", 18, ink, true);
+        q.setPadding(0, dp(28), 0, dp(4));
+        col.addView(q);
+        bigChoice("Este es el móvil de mamá",
+                "Le saldrá un aviso a las " + Cfg.hhmm(f.t1()) + " y a las " + Cfg.hhmm(f.t2()) + " para que pulse «Estoy bien».",
+                R.color.lav, R.color.lavInk, () -> {
+                    f.setMode(Cfg.MAMA);
+                    render();
+                });
+        bigChoice("Este es mi móvil",
+                "Te avisa con una alarma si mamá no responde a tiempo.",
+                R.color.sky1, R.color.skyInk, () -> {
+                    f.setMode(Cfg.YO);
+                    f.ensureCode();
+                    Sched.plan(this);
+                    render();
+                    askPermissions();
+                });
+    }
+
+    private void bigChoice(String title, String sub, int bg, int fg, Runnable onTap) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(Ui.ripple(this, getColor(bg), 28, 0));
+        c.setPadding(dp(22), dp(22), dp(22), dp(22));
+        c.setClickable(true);
+        c.setOnClickListener(v -> onTap.run());
+        c.addView(Ui.text(this, title, 21, getColor(fg), true));
+        TextView s = Ui.text(this, sub, 15, getColor(fg), false);
+        s.setAlpha(0.85f);
+        s.setPadding(0, dp(6), 0, 0);
+        c.addView(s);
+        LinearLayout.LayoutParams lp = match();
+        lp.topMargin = dp(14);
+        col.addView(c, lp);
+    }
+
+    // ---------- Mi móvil ----------
+
+    private void myPhone() {
+        // Estado
+        long ok = f.lastOk();
+        long now = System.currentTimeMillis();
+        long prev = f.prevSlot(now);
+        String title, sub;
+        int bg, fg;
+        if (f.alerted() != 0 && f.alerted() == prev && ok < prev - Cfg.EARLY) {
+            title = "Mamá no respondió";
+            sub = "No contestó al aviso de las " + Notif.hora(prev) + ".";
+            bg = R.color.peach; fg = R.color.peachInk;
+        } else if (ok > 0 && DateUtils.isToday(ok)) {
+            title = "Mamá está bien";
+            sub = "Respondió hoy a las " + Notif.hora(ok) + ".";
+            bg = R.color.mint; fg = R.color.mintInk;
+        } else {
+            title = "Esperando el aviso";
+            sub = "Próximo aviso: " + when(f.nextSlot(now + 1000)) + ".";
+            bg = R.color.lav; fg = R.color.lavInk;
+        }
+        LinearLayout st = statusCard(title, sub, bg, fg);
+        if (f.code() != null) {
+            Button check = Ui.button(this, "Comprobar ahora", getColor(R.color.btn), ink, 18, 15, line);
+            check.setOnClickListener(v -> checkNow());
+            LinearLayout.LayoutParams lp = match(dp(48));
+            lp.topMargin = dp(14);
+            st.addView(check, lp);
+        }
+
+        // Código
+        LinearLayout c = card("Código de vinculación");
+        TextView code = Ui.text(this, Cfg.pretty(f.ensureCode()), 26, ink, true);
+        code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        code.setPadding(0, dp(6), 0, dp(6));
+        c.addView(code);
+        c.addView(label("Instala la app en el móvil de mamá, elige «Este es el móvil de mamá» y pega allí este código."));
+        Button share = Ui.button(this, "Enviar el código", getColor(R.color.sky1), getColor(R.color.skyInk), 18, 15, 0);
+        share.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, "Código para la app «Mamá está bien»: " + Cfg.pretty(f.code()));
+            startActivity(Intent.createChooser(i, "Enviar el código"));
+        });
+        LinearLayout.LayoutParams lp = match(dp(52));
+        lp.topMargin = dp(12);
+        c.addView(share, lp);
+
+        // Margen y teléfono
+        LinearLayout m = card("Si no responde");
+        Button margin = Ui.button(this, "Avisarme a los " + marginText(f.margin()), getColor(R.color.btn), ink, 18, 15, line);
+        margin.setOnClickListener(v -> {
+            int[] opts = {30, 60, 90, 120};
+            String[] labels = new String[opts.length];
+            for (int i = 0; i < opts.length; i++) labels[i] = "A los " + marginText(opts[i]);
+            new AlertDialog.Builder(this).setTitle("¿Cuánto esperar antes de avisarte?")
+                    .setItems(labels, (d, w) -> {
+                        f.setMargin(opts[w]);
+                        Sched.plan(this);
+                        render();
+                    }).show();
+        });
+        LinearLayout.LayoutParams mlp = match(dp(52));
+        mlp.topMargin = dp(8);
+        m.addView(margin, mlp);
+        m.addView(label("Te sonará una alarma «Mamá no ha respondido» con un botón para llamarla."));
+        EditText phone = new EditText(this);
+        phone.setHint("Teléfono de mamá");
+        phone.setText(f.phone());
+        phone.setInputType(InputType.TYPE_CLASS_PHONE);
+        phone.setTextColor(ink);
+        phone.setHintTextColor(mute);
+        phone.setBackground(Ui.round(this, getColor(R.color.btn), 16));
+        phone.setPadding(dp(16), 0, dp(16), 0);
+        phone.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int d) { }
+            @Override public void afterTextChanged(Editable s) { f.setPhone(s.toString()); }
+        });
+        LinearLayout.LayoutParams plp = match(dp(52));
+        plp.topMargin = dp(12);
+        m.addView(phone, plp);
+
+        Button test = Ui.button(this, "Probar la alarma", getColor(R.color.btn), ink, 18, 15, line);
+        test.setOnClickListener(v -> AlertService.start(this, 0));
+        LinearLayout.LayoutParams tlp = match(dp(52));
+        tlp.topMargin = dp(10);
+        m.addView(test, tlp);
+    }
+
+    private void checkNow() {
+        Toast.makeText(this, "Comprobando…", Toast.LENGTH_SHORT).show();
+        long since = f.prevSlot(System.currentTimeMillis()) - Cfg.EARLY;
+        new Thread(() -> {
+            String msg;
+            try {
+                long ok = Ntfy.lastOkSince(f.topic(), Math.max(since, System.currentTimeMillis() - 24 * 3600_000L));
+                if (ok > 0) {
+                    f.setLastOk(ok);
+                    msg = "Mamá respondió a las " + Notif.hora(ok) + ".";
+                } else {
+                    msg = "Todavía no ha respondido al último aviso.";
+                }
+            } catch (IOException e) {
+                msg = "No he podido comprobarlo. ¿Tienes internet?";
+            }
+            final String m = msg;
+            runOnUiThread(() -> {
+                Toast.makeText(this, m, Toast.LENGTH_LONG).show();
+                render();
+            });
+        }).start();
+    }
+
+    // ---------- Móvil de mamá ----------
+
+    private void momPhone() {
+        LinearLayout okCard = new LinearLayout(this);
+        okCard.setOrientation(LinearLayout.VERTICAL);
+        okCard.setGravity(Gravity.CENTER);
+        okCard.setBackground(Ui.ripple(this, getColor(R.color.mint), 32, 0));
+        okCard.setPadding(dp(22), dp(30), dp(22), dp(30));
+        okCard.setClickable(true);
+        TextView big = Ui.text(this, "Estoy bien", 32, getColor(R.color.mintInk), true);
+        big.setGravity(Gravity.CENTER);
+        okCard.addView(big);
+        TextView small = Ui.text(this, "Puedes pulsarlo cuando quieras", 15, getColor(R.color.mintInk), false);
+        small.setAlpha(0.85f);
+        small.setGravity(Gravity.CENTER);
+        okCard.addView(small);
+        okCard.setOnClickListener(v -> {
+            if (f.code() == null) {
+                Toast.makeText(this, "Primero pon el código de vinculación.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            OkSender.send(this, this::render);
+            Toast.makeText(this, "¡Gracias! Ya está avisado.", Toast.LENGTH_LONG).show();
+        });
+        LinearLayout.LayoutParams lp = match();
+        lp.topMargin = dp(20);
+        col.addView(okCard, lp);
+
+        long now = System.currentTimeMillis();
+        String st = "Próximo aviso: " + when(f.nextSlot(now + 1000)) + ".";
+        long last = f.lastPress();
+        if (last > 0) {
+            st += "\nÚltimo «Estoy bien»: " + when(last)
+                    + (f.pending() > 0 ? " · pendiente de enviar (sin internet)" : " · enviado ✓");
+        }
+        TextView s = label(st);
+        s.setPadding(dp(4), dp(12), dp(4), 0);
+        col.addView(s);
+
+        LinearLayout c = card("Código de vinculación");
+        if (f.code() != null) {
+            TextView code = Ui.text(this, Cfg.pretty(f.code()), 22, ink, true);
+            code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            c.addView(code);
+            c.addView(label("Vinculado. Los «Estoy bien» llegan al otro móvil."));
+            Button chg = Ui.button(this, "Cambiar el código", getColor(R.color.btn), ink, 18, 15, line);
+            chg.setOnClickListener(v -> {
+                f.setCode(null);
+                Sched.plan(this);
+                render();
+            });
+            LinearLayout.LayoutParams clp = match(dp(48));
+            clp.topMargin = dp(10);
+            c.addView(chg, clp);
+        } else {
+            c.addView(label("Pega el código que aparece en el otro móvil."));
+            EditText et = new EditText(this);
+            et.setHint("XXXX-XXXX-XXXX-XXXX");
+            et.setTextColor(ink);
+            et.setHintTextColor(mute);
+            et.setTypeface(Typeface.MONOSPACE);
+            et.setBackground(Ui.round(this, getColor(R.color.btn), 16));
+            et.setPadding(dp(16), 0, dp(16), 0);
+            et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            LinearLayout.LayoutParams elp = match(dp(52));
+            elp.topMargin = dp(10);
+            c.addView(et, elp);
+            LinearLayout row = new LinearLayout(this);
+            Button paste = Ui.button(this, "Pegar", getColor(R.color.btn), ink, 18, 15, line);
+            paste.setOnClickListener(v -> {
+                ClipboardManager cm = getSystemService(ClipboardManager.class);
+                ClipData cd = cm == null ? null : cm.getPrimaryClip();
+                if (cd != null && cd.getItemCount() > 0 && cd.getItemAt(0).getText() != null) {
+                    String t = cd.getItemAt(0).getText().toString();
+                    java.util.regex.Matcher mt = java.util.regex.Pattern.compile("[A-Za-z0-9]{4}(-[A-Za-z0-9]{4}){3}").matcher(t);
+                    et.setText(mt.find() ? mt.group() : t);
+                }
+            });
+            Button save = Ui.button(this, "Guardar", getColor(R.color.sky1), getColor(R.color.skyInk), 18, 15, 0);
+            save.setOnClickListener(v -> {
+                String code = Cfg.clean(et.getText().toString());
+                if (code.length() != 16) {
+                    Toast.makeText(this, "El código tiene 16 letras y números.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                f.setCode(code);
+                Sched.plan(this);
+                render();
+                askPermissions();
+            });
+            row.addView(paste, new LinearLayout.LayoutParams(0, dp(52), 1f));
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+            slp.leftMargin = dp(10);
+            row.addView(save, slp);
+            LinearLayout.LayoutParams rlp = match();
+            rlp.topMargin = dp(10);
+            c.addView(row, rlp);
+        }
+
+        Button test = Ui.button(this, "Probar el aviso", getColor(R.color.btn), ink, 18, 15, line);
+        test.setOnClickListener(v -> Notif.ask(this, System.currentTimeMillis()));
+        LinearLayout.LayoutParams tlp = match(dp(52));
+        tlp.topMargin = dp(12);
+        col.addView(test, tlp);
+    }
+
+    // ---------- Comunes ----------
+
+    private void timesCard() {
+        LinearLayout c = card("Horas de los avisos");
+        if (Cfg.YO.equals(f.mode())) c.addView(label("Tienen que ser las mismas que en el móvil de mamá."));
+        LinearLayout row = new LinearLayout(this);
+        Button a = Ui.button(this, Cfg.hhmm(f.t1()), getColor(R.color.btn), ink, 18, 20, line);
+        Button b = Ui.button(this, Cfg.hhmm(f.t2()), getColor(R.color.btn), ink, 18, 20, line);
+        a.setOnClickListener(v -> pickTime(true));
+        b.setOnClickListener(v -> pickTime(false));
+        row.addView(a, new LinearLayout.LayoutParams(0, dp(56), 1f));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, dp(56), 1f);
+        blp.leftMargin = dp(10);
+        row.addView(b, blp);
+        LinearLayout.LayoutParams lp = match();
+        lp.topMargin = dp(10);
+        c.addView(row, lp);
+    }
+
+    private void pickTime(boolean first) {
+        int cur = first ? f.t1() : f.t2();
+        new TimePickerDialog(this, (v, h, m) -> {
+            int t = h * 60 + m;
+            if (first) f.setTimes(t, f.t2()); else f.setTimes(f.t1(), t);
+            Sched.plan(this);
+            render();
+        }, cur / 60, cur % 60, true).show();
+    }
+
+    private void permsCard() {
+        boolean notif = Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS);
+        boolean full = fullScreenOk();
+        boolean bat = ignoringBattery();
+        boolean exact = Sched.canExact(this);
+        if (notif && full && bat && exact) {
+            TextView ok = label("✓ Todos los permisos están bien.");
+            ok.setTextColor(getColor(R.color.green));
+            ok.setPadding(dp(4), dp(16), dp(4), 0);
+            col.addView(ok);
+            return;
+        }
+        LinearLayout c = card("Permisos que faltan");
+        StringBuilder sb = new StringBuilder();
+        if (!notif) sb.append("✗  Notificaciones\n");
+        if (!full) sb.append("✗  Avisos a pantalla completa\n");
+        if (!exact) sb.append("✗  Alarmas a la hora exacta\n");
+        if (!bat) sb.append("✗  Sin ahorro de batería\n");
+        TextView t = Ui.text(this, sb.toString().trim(), 15, ink, false);
+        t.setLineSpacing(dp(4), 1f);
+        c.addView(t);
+        Button b = Ui.button(this, "Dar los permisos", getColor(R.color.peach), getColor(R.color.peachInk), 18, 15, 0);
+        b.setOnClickListener(v -> askPermissions());
+        LinearLayout.LayoutParams lp = match(dp(52));
+        lp.topMargin = dp(12);
+        c.addView(b, lp);
+        c.addView(label("En Xiaomi, activa también «Inicio automático» en los ajustes de la app."));
+    }
+
+    private void askPermissions() {
+        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, RQ_NOTIF);
+            return;
+        }
+        if (!fullScreenOk()) {
+            open(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        if (!Sched.canExact(this)) {
+            open(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        if (!ignoringBattery()) {
+            @SuppressLint("BatteryLife") Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName()));
+            open(i);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int rq, String[] p, int[] r) {
+        super.onRequestPermissionsResult(rq, p, r);
+        if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) askPermissions();
+        render();
+    }
+
+    // ---------- Utilidades ----------
+
+    private String when(long t) {
+        String d = DateUtils.isToday(t) ? "hoy"
+                : DateUtils.isToday(t - DateUtils.DAY_IN_MILLIS) ? "mañana"
+                : DateUtils.isToday(t + DateUtils.DAY_IN_MILLIS) ? "ayer" : "el día " + new java.text.SimpleDateFormat("d", new java.util.Locale("es", "ES")).format(new java.util.Date(t));
+        return d + " a las " + Notif.hora(t);
+    }
+
+    private static String marginText(int min) {
+        return min < 60 ? min + " minutos" : min == 60 ? "60 minutos (1 hora)" : min == 90 ? "90 minutos (1 hora y media)" : (min / 60) + " horas";
+    }
+
+    private LinearLayout statusCard(String title, String sub, int bg, int fg) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(Ui.round(this, getColor(bg), 28));
+        c.setPadding(dp(22), dp(22), dp(22), dp(22));
+        c.addView(Ui.text(this, title, 24, getColor(fg), true));
+        TextView s = Ui.text(this, sub, 15, getColor(fg), false);
+        s.setPadding(0, dp(4), 0, 0);
+        c.addView(s);
+        LinearLayout.LayoutParams lp = match();
+        lp.topMargin = dp(20);
+        col.addView(c, lp);
+        return c;
+    }
+
+    private LinearLayout card(String title) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(Ui.round(this, card, 28));
+        c.setPadding(dp(20), dp(18), dp(20), dp(20));
+        c.addView(Ui.text(this, title, 16, ink, true));
+        LinearLayout.LayoutParams lp = match();
+        lp.topMargin = dp(14);
+        col.addView(c, lp);
+        return c;
+    }
+
+    private TextView label(String t) {
+        TextView v = Ui.text(this, t, 14, mute, false);
+        v.setPadding(0, dp(4), 0, 0);
+        return v;
+    }
+
+    private LinearLayout.LayoutParams match() {
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    }
+
+    private LinearLayout.LayoutParams match(int h) {
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h);
+    }
+
+    private LinearLayout.LayoutParams wrap(int h) {
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, h);
+    }
+
+    private int dp(float v) { return Ui.dp(this, v); }
+
+    private boolean has(String perm) { return checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED; }
+
+    private boolean fullScreenOk() {
+        if (Build.VERSION.SDK_INT < 34) return true;
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        return nm != null && nm.canUseFullScreenIntent();
+    }
+
+    private boolean ignoringBattery() {
+        PowerManager pm = getSystemService(PowerManager.class);
+        return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private void open(Intent i) {
+        try { startActivity(i); } catch (Exception e) {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+            catch (Exception ignored) { }
+        }
+    }
+
+    private void confirm(String q, String yes, Runnable r) {
+        new AlertDialog.Builder(this).setMessage(q).setPositiveButton(yes, (d, w) -> r.run())
+                .setNegativeButton("Cancelar", null).show();
+    }
+}

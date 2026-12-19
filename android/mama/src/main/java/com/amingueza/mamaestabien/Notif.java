@@ -1,0 +1,125 @@
+package com.amingueza.mamaestabien;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+final class Notif {
+    static final String CH_ASK = "aviso_mama";
+    static final String CH_OK = "mama_bien";
+    static final String CH_ALERT = "mama_no_responde";
+    static final String CH_INFO = "avisos";
+    static final int ID_ASK = 10, ID_OK = 11, ID_ALERT = 12, ID_INFO = 13;
+
+    static void channels(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        NotificationChannel ask = new NotificationChannel(CH_ASK, "Aviso «¿Estás bien?»", NotificationManager.IMPORTANCE_HIGH);
+        ask.setDescription("El aviso para pulsar «Estoy bien»");
+        ask.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build());
+        ask.enableVibration(true);
+        ask.setVibrationPattern(new long[]{0, 500, 300, 500});
+        ask.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        NotificationChannel ok = new NotificationChannel(CH_OK, "Mamá está bien", NotificationManager.IMPORTANCE_LOW);
+        ok.setDescription("Aviso tranquilo cuando mamá responde");
+        NotificationChannel alert = new NotificationChannel(CH_ALERT, "Mamá no ha respondido", NotificationManager.IMPORTANCE_HIGH);
+        alert.setDescription("Alarma si mamá no responde a tiempo");
+        alert.setSound(null, null);
+        alert.enableVibration(false);
+        alert.setBypassDnd(true);
+        alert.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        NotificationChannel info = new NotificationChannel(CH_INFO, "Otros avisos", NotificationManager.IMPORTANCE_DEFAULT);
+        nm.createNotificationChannel(ask);
+        nm.createNotificationChannel(ok);
+        nm.createNotificationChannel(alert);
+        nm.createNotificationChannel(info);
+    }
+
+    static String hora(long t) { return new SimpleDateFormat("HH:mm", new Locale("es", "ES")).format(new Date(t)); }
+
+    private static PendingIntent openMain(Context c) {
+        Intent i = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(c, 20, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** Móvil de mamá: «¿Estás bien?» con botón «Estoy bien». */
+    static void ask(Context c, long slot) {
+        channels(c);
+        Intent full = new Intent(c, AskActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent fullPi = PendingIntent.getActivity(c, 21, full, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent ok = new Intent(c, AlarmReceiver.class).setAction(Sched.ACTION_OK);
+        PendingIntent okPi = PendingIntent.getBroadcast(c, 22, ok, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(c, CH_ASK)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle("Hola, ¿qué tal estás?")
+                .setContentText("Pulsa «Estoy bien» para que sepan que todo va bien.")
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setColor(0xFFE8618C)
+                .setFullScreenIntent(fullPi, true)
+                .setContentIntent(fullPi)
+                .addAction(new Notification.Action.Builder(null, "Estoy bien", okPi).build())
+                .setOngoing(true)
+                .build();
+        c.getSystemService(NotificationManager.class).notify(ID_ASK, n);
+    }
+
+    /** Mi móvil: aviso tranquilo de que mamá ha respondido. */
+    static void okReceived(Context c, long when) {
+        channels(c);
+        Notification n = new Notification.Builder(c, CH_OK)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle("Mamá está bien")
+                .setContentText("Respondió a las " + hora(when))
+                .setColor(0xFF1E7A45)
+                .setContentIntent(openMain(c))
+                .setAutoCancel(true)
+                .build();
+        c.getSystemService(NotificationManager.class).notify(ID_OK, n);
+    }
+
+    static void noInternet(Context c, long slot) {
+        channels(c);
+        Notification n = new Notification.Builder(c, CH_INFO)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle("No he podido comprobar si mamá está bien")
+                .setContentText("Este móvil no tenía internet para el aviso de las " + hora(slot) + ".")
+                .setStyle(new Notification.BigTextStyle().bigText("Este móvil no tenía internet para comprobar el aviso de las " + hora(slot) + ". Llámala si te quedas más tranquila."))
+                .setContentIntent(openMain(c))
+                .setAutoCancel(true)
+                .build();
+        c.getSystemService(NotificationManager.class).notify(ID_INFO, n);
+    }
+
+    /** Mi móvil: alarma a pantalla completa. */
+    static Notification alert(Context c, String text) {
+        channels(c);
+        Intent full = new Intent(c, AlertActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
+        PendingIntent fullPi = PendingIntent.getActivity(c, 23, full, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent stop = new Intent(c, AlertService.class).setAction(AlertService.ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(c, 24, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Builder(c, CH_ALERT)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle("MAMÁ NO HA RESPONDIDO")
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setColor(0xFFDC2626)
+                .setColorized(true)
+                .setFullScreenIntent(fullPi, true)
+                .setContentIntent(fullPi)
+                .addAction(new Notification.Action.Builder(null, "Parar alarma", stopPi).build())
+                .setOngoing(true)
+                .build();
+    }
+}
