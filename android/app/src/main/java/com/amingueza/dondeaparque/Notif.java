@@ -74,21 +74,38 @@ final class Notif {
     }
 
     /** Coche aparcado, con botones para avisar de zona azul o naranja. */
+    /** Coche aparcado: notificación fija + pantalla que no se quita hasta que respondes. */
     static void parked(Context c, String hora, int precision, String street) {
         channels(c);
-        String text = (street != null ? street + ". " : "")
-                + "Guardado con " + precision + " m de precisión. ¿Has aparcado en zona azul o naranja?";
+        String text = (street != null ? street + ". " : "") + "¿Zona libre, azul o naranja? Toca para responder.";
+        Intent screen = new Intent(c, ParkedActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent screenPi = PendingIntent.getActivity(c, 30, screen,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent free = new Intent(c, ParkedActivity.class).putExtra(ParkedActivity.EXTRA_ANSWER, "libre")
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        PendingIntent freePi = PendingIntent.getActivity(c, 31, free,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CH_RESULT)
                 .setSmallIcon(R.drawable.ic_notif)
                 .setContentTitle("Coche aparcado a las " + hora)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
-                .setContentIntent(openApp(c, false))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setFullScreenIntent(screenPi, true)
+                .setContentIntent(screenPi)
+                .addAction(new Notification.Action.Builder(null, "Zona libre", freePi).build())
                 .addAction(new Notification.Action.Builder(null, "Zona azul", zoneIntent(c, "azul")).build())
                 .addAction(new Notification.Action.Builder(null, "Zona naranja", zoneIntent(c, "naranja")).build())
-                .setAutoCancel(true)
+                .setOngoing(true)          // no se puede quitar deslizando: hay que responder
+                .setAutoCancel(false)
                 .build();
         c.getSystemService(NotificationManager.class).notify(ID_RESULT, n);
+        // Con el permiso «mostrar sobre otras apps», la pantalla sale también con el móvil desbloqueado
+        if (android.provider.Settings.canDrawOverlays(c)) {
+            try { c.startActivity(screen); } catch (Exception ignored) { }
+        }
     }
 
     static void askToPark(Context c) {

@@ -570,6 +570,19 @@ public class MainActivity extends Activity {
             openFullScreenSettings();
             return;
         }
+        if (!Settings.canDrawOverlays(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Mostrar sobre otras apps")
+                    .setMessage("Para que al aparcar te salga la pantalla de respuesta aunque estés usando otra app, activa «Mostrar sobre otras apps» para Dónde aparqué.\n\nEn Xiaomi activa también, en Otros permisos, «Mostrar ventanas emergentes mientras se ejecuta en segundo plano».")
+                    .setPositiveButton("Continuar", (d, w) -> {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                        } catch (Exception e) { openAppSettings(); }
+                    })
+                    .setNegativeButton("Ahora no", null)
+                    .show();
+            return;
+        }
         render();
     }
 
@@ -698,6 +711,7 @@ public class MainActivity extends Activity {
             allOk &= line(sb, "Notificaciones", has(Manifest.permission.POST_NOTIFICATIONS));
         if (Build.VERSION.SDK_INT >= 34)
             allOk &= line(sb, "Alarma a pantalla completa", fullScreenOk());
+        allOk &= line(sb, "Mostrar sobre otras apps", Settings.canDrawOverlays(this));
         boolean bat = ignoringBattery();
         line(sb, "Sin ahorro de batería", bat);
         tvPerms.setText(sb.toString().trim());
