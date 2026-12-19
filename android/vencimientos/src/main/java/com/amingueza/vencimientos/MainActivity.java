@@ -153,8 +153,13 @@ public class MainActivity extends Activity {
         num.setBackground(Ui.round(this, 0xA6FFFFFF, 24));
         String big = d < 0 ? "!" : d < 100 ? String.valueOf(d) : String.valueOf(Math.round(d / 30.4));
         String unit = d < 0 ? "vencido" : d == 1 ? "día" : d < 100 ? "días" : "meses";
-        num.addView(Ui.text(this, big, 40, fg, true));
-        num.addView(Ui.text(this, unit, 13, fg, true));
+        TextView bigT = Ui.text(this, big, 40, fg, true);
+        bigT.setGravity(Gravity.CENTER);
+        bigT.setIncludeFontPadding(false);
+        TextView unitT = Ui.text(this, unit, 13, fg, true);
+        unitT.setGravity(Gravity.CENTER);
+        num.addView(bigT, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        num.addView(unitT, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         h.addView(num, new LinearLayout.LayoutParams(dp(88), dp(88)));
 
         LinearLayout t = new LinearLayout(this);
@@ -310,6 +315,7 @@ public class MainActivity extends Activity {
         bell.setPadding(dp(16), dp(16), dp(16), dp(16));
         c.addView(bell, new LinearLayout.LayoutParams(dp(64), dp(64)));
         TextView t = Ui.text(this, "Aún no tienes vencimientos", 18, ink, true);
+        t.setGravity(Gravity.CENTER);
         t.setPadding(0, dp(14), 0, dp(4));
         c.addView(t);
         TextView s = Ui.text(this, "Pulsa «Añadir» y elige una categoría: ITV, DNI, seguro, medicación…", 14, mute, false);
