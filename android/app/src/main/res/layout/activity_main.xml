@@ -136,6 +136,59 @@
                 android:textColor="@color/ink"
                 android:textColorHint="@color/mute"
                 android:textSize="16sp" />
+
+            <!-- Foto del sitio -->
+            <ImageView
+                android:id="@+id/ivPhoto"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:layout_marginTop="14dp"
+                android:adjustViewBounds="false"
+                android:background="@drawable/bg_input"
+                android:clipToOutline="true"
+                android:contentDescription="Foto del sitio donde has aparcado"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnPhoto"
+                style="@style/Btn"
+                android:layout_marginTop="10dp"
+                android:text="Hacer foto del sitio" />
+
+            <!-- Zona azul / naranja -->
+            <TextView
+                android:id="@+id/tvZone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_input"
+                android:padding="12dp"
+                android:textColor="@color/ink"
+                android:textSize="16sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnZone"
+                    style="@style/Btn"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="Aviso de zona azul o naranja" />
+
+                <Button
+                    android:id="@+id/btnZoneOff"
+                    style="@style/Btn"
+                    android:layout_width="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="Quitar aviso"
+                    android:visibility="gone" />
+            </LinearLayout>
         </LinearLayout>
 
         <TextView
@@ -171,6 +224,16 @@
                 android:text="Activado"
                 android:textColor="@color/ink"
                 android:textSize="17sp" />
+
+            <Switch
+                android:id="@+id/swClear"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:minHeight="48dp"
+                android:text="Borrar el aparcamiento al volver al coche"
+                android:textColor="@color/ink"
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/tvCar"

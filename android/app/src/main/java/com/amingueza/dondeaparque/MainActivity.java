@@ -4,6 +4,8 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
+import android.app.TimePickerDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -11,6 +13,11 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
+import android.provider.MediaStore;
 import android.location.Location;
 import android.net.Uri;
 import android.os.Build;
@@ -25,11 +32,16 @@ import android.text.format.DateUtils;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.Switch;
 import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
+import androidx.core.content.FileProvider;
+
+import java.io.File;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -37,12 +49,17 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
     static final String ACTION_PARK = "com.amingueza.dondeaparque.PARK";
+    static final String ACTION_ZONE = "com.amingueza.dondeaparque.ZONA";
+    static final String ACTION_RENEW = "com.amingueza.dondeaparque.RENOVAR";
+    static final String EXTRA_ZONE = "zona";
 
     private static final int RQ_PARK = 10;      // ubicación para guardar a mano
     private static final int RQ_DIST = 11;      // ubicación para la distancia
     private static final int RQ_SETUP = 12;     // permisos del guardado automático
     private static final int RQ_BG = 13;        // ubicación "todo el tiempo"
     private static final int RQ_BT_LIST = 14;   // permiso Bluetooth para elegir el coche
+    private static final int RQ_NOTIF = 15;     // notificaciones para la alarma
+    private static final int RQ_PHOTO = 20;     // cámara
 
     private static final Locale ES = new Locale("es", "ES");
 
@@ -51,7 +68,12 @@ public class MainActivity extends Activity {
     private TextView tvMsg, tvWhen, tvMeta, tvDist, tvNone, tvCar, tvPerms;
     private View cardSaved;
     private EditText etNote;
-    private Switch swAuto;
+    private Switch swAuto, swClear;
+    private ImageView ivPhoto;
+    private Button btnPhoto, btnZone, btnZoneOff;
+    private TextView tvZone;
+    private long photoStamp = -1;
+    private String pendingZone = null;
     private boolean busy = false;
     private boolean ignoreSwitch = false;
 
@@ -78,6 +100,27 @@ public class MainActivity extends Activity {
         cardSaved = findViewById(R.id.cardSaved);
         etNote = findViewById(R.id.etNote);
         swAuto = findViewById(R.id.swAuto);
+        swClear = findViewById(R.id.swClear);
+        ivPhoto = findViewById(R.id.ivPhoto);
+        btnPhoto = findViewById(R.id.btnPhoto);
+        btnZone = findViewById(R.id.btnZone);
+        btnZoneOff = findViewById(R.id.btnZoneOff);
+        tvZone = findViewById(R.id.tvZone);
+
+        btnPhoto.setOnClickListener(v -> takePhoto());
+        ivPhoto.setOnClickListener(v -> viewPhoto());
+        btnZone.setOnClickListener(v -> {
+            if (store.zone() != null) pickTime(store.zone());
+            else askZone(false);
+        });
+        btnZoneOff.setOnClickListener(v -> confirm("¿Quitar el aviso de la zona azul o naranja?", "Quitar", () -> {
+            Zona.cancel(this);
+            msg("Aviso quitado.", false);
+            render();
+        }));
+        swClear.setOnCheckedChangeListener((b, on) -> {
+            if (!ignoreSwitch) store.setAutoClear(on);
+        });
 
         btnPark.setOnClickListener(v -> onParkPressed());
         findViewById(R.id.btnGo).setOnClickListener(v -> navigate());
@@ -127,9 +170,21 @@ public class MainActivity extends Activity {
     }
 
     private void handleIntent(Intent i) {
-        if (i != null && ACTION_PARK.equals(i.getAction())) {
+        if (i == null || i.getAction() == null) return;
+        String a = i.getAction();
+        if (ACTION_PARK.equals(a)) {
             i.setAction(null);
             startPark();
+        } else if (ACTION_ZONE.equals(a)) {
+            String z = i.getStringExtra(EXTRA_ZONE);
+            i.setAction(null);
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) nm.cancel(Notif.ID_RESULT);
+            if (store.hasSpot()) pickTime(z == null ? "azul" : z);
+        } else if (ACTION_RENEW.equals(a)) {
+            i.setAction(null);
+            String z = store.zone();
+            pickTime(z == null ? "azul" : z);
         }
     }
 
@@ -164,7 +219,7 @@ public class MainActivity extends Activity {
                 msg("No he podido obtener la ubicación. Comprueba que la ubicación del móvil está activada e inténtalo otra vez.", true);
                 return;
             }
-            store.saveSpot(loc, false);
+            store.newSpot(loc, false);
             etNote.setText("");
             if (loc.getAccuracy() > 20) {
                 msg("Guardado, pero con poca precisión (" + Math.round(loc.getAccuracy()) + " m). Si estás a cubierto, sal a cielo abierto y vuelve a pulsar.", true);
@@ -174,7 +229,169 @@ public class MainActivity extends Activity {
             vibrate();
             tvDist.setVisibility(View.GONE);
             render();
+            askZone(true);
         });
+    }
+
+    // ---------- Foto del sitio ----------
+
+    private Uri uriFor(File f) {
+        return FileProvider.getUriForFile(this, getPackageName() + ".files", f);
+    }
+
+    private void takePhoto() {
+        File tmp = store.photoTmp();
+        Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        i.putExtra(MediaStore.EXTRA_OUTPUT, uriFor(tmp));
+        i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(i, RQ_PHOTO);
+        } catch (ActivityNotFoundException e) {
+            msg("No encuentro la app de la cámara.", true);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int rq, int result, Intent data) {
+        super.onActivityResult(rq, result, data);
+        if (rq != RQ_PHOTO) return;
+        File tmp = store.photoTmp();
+        if (result == RESULT_OK && tmp.exists() && tmp.length() > 0) {
+            File dst = store.photo();
+            //noinspection ResultOfMethodCallIgnored
+            dst.delete();
+            if (tmp.renameTo(dst)) msg("Foto guardada.", false);
+            photoStamp = -1;
+        } else {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+        }
+        render();
+    }
+
+    private void viewPhoto() {
+        File f = store.photo();
+        if (!f.exists()) return;
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(uriFor(f), "image/jpeg");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            msg("No encuentro ninguna app para ver fotos.", true);
+        }
+    }
+
+    private void loadPhoto() {
+        File f = store.photo();
+        if (!f.exists()) {
+            ivPhoto.setVisibility(View.GONE);
+            ivPhoto.setImageDrawable(null);
+            photoStamp = -1;
+            btnPhoto.setText("Hacer foto del sitio");
+            return;
+        }
+        btnPhoto.setText("Repetir la foto");
+        ivPhoto.setVisibility(View.VISIBLE);
+        if (f.lastModified() == photoStamp) return;
+        photoStamp = f.lastModified();
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), o);
+            int sample = 1;
+            while (o.outWidth / (sample * 2) >= 900) sample *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            Bitmap bm = BitmapFactory.decodeFile(f.getPath(), o);
+            if (bm == null) return;
+            int rot = 0;
+            switch (new ExifInterface(f.getPath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                case ExifInterface.ORIENTATION_ROTATE_90: rot = 90; break;
+                case ExifInterface.ORIENTATION_ROTATE_180: rot = 180; break;
+                case ExifInterface.ORIENTATION_ROTATE_270: rot = 270; break;
+            }
+            if (rot != 0) {
+                Matrix m = new Matrix();
+                m.postRotate(rot);
+                bm = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
+            }
+            ivPhoto.setImageBitmap(bm);
+        } catch (Exception e) {
+            ivPhoto.setVisibility(View.GONE);
+        }
+    }
+
+    // ---------- Zona azul / naranja ----------
+
+    private void askZone(boolean afterParking) {
+        new AlertDialog.Builder(this)
+                .setTitle(afterParking ? "¿Has aparcado en zona azul o naranja?" : "¿En qué zona has aparcado?")
+                .setItems(new String[]{"Zona azul", "Zona naranja", "No, en zona libre"}, (d, which) -> {
+                    if (which == 0) pickTime("azul");
+                    else if (which == 1) pickTime("naranja");
+                })
+                .show();
+    }
+
+    private void pickTime(String zone) {
+        Calendar now = Calendar.getInstance();
+        Calendar init = Calendar.getInstance();
+        if (store.zone() != null && store.paidUntil() > System.currentTimeMillis()) init.setTimeInMillis(store.paidUntil());
+        else init.add(Calendar.HOUR_OF_DAY, 1);
+        TimePickerDialog dlg = new TimePickerDialog(this, (v, h, m) -> {
+            Calendar c = Calendar.getInstance();
+            c.set(Calendar.HOUR_OF_DAY, h);
+            c.set(Calendar.MINUTE, m);
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            if (c.getTimeInMillis() <= now.getTimeInMillis()) c.add(Calendar.DAY_OF_YEAR, 1);
+            long at = Zona.schedule(this, zone, c.getTimeInMillis());
+            msg("Te avisaré con la alarma «Atención coche» a las " + Zona.hora(at) + ".", false);
+            render();
+            pendingZone = zone;
+            ensureAlarmPermissions();
+        }, init.get(Calendar.HOUR_OF_DAY), init.get(Calendar.MINUTE), true);
+        dlg.setTitle("¿Hasta qué hora has pagado en la " + Zona.nombre(zone) + "?");
+        dlg.show();
+    }
+
+    /** La alarma necesita notificaciones y, en Android 14, permiso de pantalla completa. */
+    private void ensureAlarmPermissions() {
+        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, RQ_NOTIF);
+            return;
+        }
+        if (!fullScreenOk()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Alarma a pantalla completa")
+                    .setMessage("Para que la alarma «Atención coche» salga en grande aunque el móvil esté bloqueado, activa «Permitir notificaciones a pantalla completa» en la pantalla siguiente.")
+                    .setPositiveButton("Continuar", (d, w) -> openFullScreenSettings())
+                    .setNegativeButton("Ahora no", null)
+                    .show();
+            return;
+        }
+        if (!Zona.canExact(this)) {
+            try {
+                startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception ignored) { }
+        }
+    }
+
+    private boolean fullScreenOk() {
+        if (Build.VERSION.SDK_INT < 34) return true;
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        return nm != null && nm.canUseFullScreenIntent();
+    }
+
+    private void openFullScreenSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            openAppSettings();
+        }
     }
 
     // ---------- Ir al coche ----------
@@ -310,6 +527,10 @@ public class MainActivity extends Activity {
             askBattery();
             return;
         }
+        if (!fullScreenOk()) {
+            openFullScreenSettings();
+            return;
+        }
         render();
     }
 
@@ -372,6 +593,10 @@ public class MainActivity extends Activity {
             case RQ_SETUP:
                 if (ok) nextSetupStep(true);
                 break;
+            case RQ_NOTIF:
+                if (ok) ensureAlarmPermissions();
+                else msg("Sin notificaciones, la alarma no podrá avisarte.", true);
+                break;
             case RQ_BG:
                 if (ok) nextSetupStep(false);
                 else msg("Sin «Permitir todo el tiempo», el guardado automático puede fallar con la pantalla apagada.", true);
@@ -398,10 +623,27 @@ public class MainActivity extends Activity {
             if (!etNote.hasFocus() && !etNote.getText().toString().equals(store.note())) {
                 etNote.setText(store.note());
             }
+            loadPhoto();
+            String z = store.zone();
+            if (z != null) {
+                long paid = store.paidUntil(), al = store.alarmAt();
+                boolean expired = paid <= System.currentTimeMillis();
+                String t = (z.equals("naranja") ? "Zona naranja" : "Zona azul") + " · pagado hasta las " + Zona.hora(paid)
+                        + (expired ? "\nEl tique ha caducado." : al > 0 ? "\nAlarma «Atención coche» a las " + Zona.hora(al) : "");
+                tvZone.setText(t);
+                tvZone.setVisibility(View.VISIBLE);
+                btnZone.setText("Cambiar la hora");
+                btnZoneOff.setVisibility(View.VISIBLE);
+            } else {
+                tvZone.setVisibility(View.GONE);
+                btnZone.setText("Aviso de zona azul o naranja");
+                btnZoneOff.setVisibility(View.GONE);
+            }
         }
 
         ignoreSwitch = true;
         swAuto.setChecked(store.auto());
+        swClear.setChecked(store.autoClear());
         ignoreSwitch = false;
         String car = store.carName();
         tvCar.setText(car == null ? "Coche: sin elegir" : "Coche: " + car);
@@ -416,6 +658,8 @@ public class MainActivity extends Activity {
             allOk &= line(sb, "Bluetooth", has(Manifest.permission.BLUETOOTH_CONNECT));
         if (Build.VERSION.SDK_INT >= 33)
             allOk &= line(sb, "Notificaciones", has(Manifest.permission.POST_NOTIFICATIONS));
+        if (Build.VERSION.SDK_INT >= 34)
+            allOk &= line(sb, "Alarma a pantalla completa", fullScreenOk());
         boolean bat = ignoringBattery();
         line(sb, "Sin ahorro de batería", bat);
         tvPerms.setText(sb.toString().trim());

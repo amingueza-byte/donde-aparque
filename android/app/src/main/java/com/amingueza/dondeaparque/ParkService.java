@@ -6,10 +6,6 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
-
 /** Servicio corto: busca la ubicación, la guarda y avisa. */
 public class ParkService extends Service {
     private boolean running = false;
@@ -32,10 +28,8 @@ public class ParkService extends Service {
 
         Fixer.get(this, 60_000, loc -> {
             if (loc != null) {
-                new Store(this).saveSpot(loc, true);
-                String hora = new SimpleDateFormat("HH:mm", new Locale("es", "ES")).format(new Date());
-                Notif.show(this, "Coche aparcado a las " + hora,
-                        "He guardado dónde lo has dejado (precisión " + Math.round(loc.getAccuracy()) + " m). Toca para verlo.", false);
+                new Store(this).newSpot(loc, true);
+                Notif.parked(this, Zona.hora(System.currentTimeMillis()), Math.round(loc.getAccuracy()));
             } else {
                 Notif.show(this, "No he podido guardar dónde has aparcado",
                         "No había señal GPS. Toca aquí para guardarlo a mano.", true);
