@@ -254,9 +254,7 @@ public class MainActivity extends Activity {
         if (street != null) {
             tvAddr.setText(street);
             tvAddr.setVisibility(View.VISIBLE);
-            String city = store.city();
-            tvCity.setText(city != null ? city + " · dirección aproximada" : "Dirección aproximada");
-            tvCity.setVisibility(View.VISIBLE);
+            tvCity.setVisibility(View.GONE);
             return;
         }
         tvCity.setVisibility(View.GONE);
