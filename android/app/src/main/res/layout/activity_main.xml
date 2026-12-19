@@ -177,16 +177,48 @@
             android:textColor="@color/mute"
             android:textSize="16sp" />
 
-        <!-- Guardado automático -->
+        <!-- Guardado automático (plegable) -->
         <LinearLayout style="@style/Card">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:id="@+id/autoHeader"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Guardado automático"
-                android:textColor="@color/ink"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                android:background="?android:attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Guardado automático"
+                    android:textColor="@color/ink"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvArrow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="12dp"
+                    android:text="▾"
+                    android:textColor="@color/mute"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvAutoSummary"
+                style="@style/Label"
+                android:layout_width="match_parent"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/autoBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
             <TextView
                 style="@style/Label"
@@ -253,6 +285,7 @@
                 style="@style/Btn"
                 android:layout_marginTop="10dp"
                 android:text="Xiaomi: activar inicio automático" />
+            </LinearLayout>
         </LinearLayout>
 
         <Button

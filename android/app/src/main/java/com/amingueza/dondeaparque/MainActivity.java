@@ -75,6 +75,10 @@ public class MainActivity extends Activity {
     private TextView tvZone;
     private long photoStamp = -1;
     private String pendingZone = null;
+    private View autoBody;
+    private TextView tvArrow, tvAutoSummary;
+    /** null = decide la app (plegado si todo está configurado); true/false = lo ha elegido la usuaria. */
+    private Boolean autoOpen = null;
     private boolean busy = false;
     private boolean ignoreSwitch = false;
 
@@ -107,6 +111,13 @@ public class MainActivity extends Activity {
         btnZone = findViewById(R.id.btnZone);
         btnZoneOff = findViewById(R.id.btnZoneOff);
         tvZone = findViewById(R.id.tvZone);
+        autoBody = findViewById(R.id.autoBody);
+        tvArrow = findViewById(R.id.tvArrow);
+        tvAutoSummary = findViewById(R.id.tvAutoSummary);
+        findViewById(R.id.autoHeader).setOnClickListener(v -> {
+            autoOpen = autoBody.getVisibility() != View.VISIBLE;
+            render();
+        });
 
         btnPhoto.setOnClickListener(v -> takePhoto());
         ivPhoto.setOnClickListener(v -> viewPhoto());
@@ -644,6 +655,19 @@ public class MainActivity extends Activity {
         tvPerms.setText(sb.toString().trim());
         btnPerms.setVisibility(allOk ? View.GONE : View.VISIBLE);
         btnBattery.setVisibility(bat ? View.GONE : View.VISIBLE);
+
+        boolean ready = store.auto() && car != null && allOk && bat;
+        boolean open = autoOpen != null ? autoOpen : !ready;
+        autoBody.setVisibility(open ? View.VISIBLE : View.GONE);
+        tvArrow.setText(open ? "▴" : "▾");
+        String summary;
+        if (!store.auto()) summary = "Desactivado. Toca para configurarlo.";
+        else if (car == null) summary = "Falta elegir el coche. Toca para configurarlo.";
+        else if (!ready) summary = "Activado con " + car + ", pero falta algún permiso. Toca para revisarlo.";
+        else summary = "✓ Activado con " + car + ". Todo listo.";
+        tvAutoSummary.setText(summary);
+        tvAutoSummary.setTextColor(getColor(ready ? R.color.green : R.color.mute));
+        tvAutoSummary.setVisibility(open ? View.GONE : View.VISIBLE);
     }
 
     private boolean line(StringBuilder sb, String what, boolean ok) {
