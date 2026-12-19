@@ -223,12 +223,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
+                android:baselineAligned="false"
                 android:orientation="horizontal">
 
                 <Button
                     android:id="@+id/btnPhoto"
                     style="@style/Btn"
                     android:layout_width="0dp"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:drawableStart="@drawable/ic_camera"
                     android:text="Hacer foto" />
@@ -237,6 +239,9 @@
                     android:id="@+id/btnZone"
                     style="@style/Btn"
                     android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp"
                     android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:text="Zona azul o naranja" />
