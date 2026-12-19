@@ -45,15 +45,31 @@ public class MainActivity extends Activity {
     private LinearLayout col;
     private int ink, mute, line, surface;
     private String filter = null;   // id de categoría o null = todas
+    private boolean night;
+    private int PEACH, PEACH_INK, MINT, MINT_INK, SEL, SEL_INK, OUTLINE, OFF_INK, PRIMARY, ON_PRIMARY, FAB, FAB_INK, TILE, FIELD;
+
+    private int c(int light, int dark) { return night ? dark : light; }
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new Store(this);
+        Cat.setNight((getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES);
         ink = getColor(R.color.ink);
         mute = getColor(R.color.mute);
         line = getColor(R.color.line);
         surface = getColor(R.color.btn);
+        night = Cat.night;
+        // Colores que cambian en modo oscuro
+        PEACH = c(0xFFFFE3D3, 0xFF5A3418); PEACH_INK = c(0xFF5C2400, 0xFFFFDBC8);
+        MINT = c(0xFFCDEFD9, 0xFF1F4D33); MINT_INK = c(0xFF0F3D24, 0xFFCDEFD9);
+        SEL = c(0xFFE8DEF8, 0xFF4A4458); SEL_INK = c(0xFF1D192B, 0xFFE8DEF8);
+        OUTLINE = c(0xFFCAC4D0, 0xFF938F99); OFF_INK = c(0xFF49454F, 0xFFE6E0E9);
+        PRIMARY = c(0xFF21005D, 0xFFD0BCFF); ON_PRIMARY = c(0xFFFFFFFF, 0xFF381E72);
+        FAB = c(0xFFE8DEF8, 0xFF4F378B); FAB_INK = c(0xFF21005D, 0xFFEADDFF);
+        TILE = c(getColor(R.color.card), 0xFF2B2930);
+        FIELD = c(surface, getColor(R.color.bg));
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.bg));
@@ -68,12 +84,12 @@ public class MainActivity extends Activity {
         // Botón flotante «Añadir»
         LinearLayout fab = new LinearLayout(this);
         fab.setGravity(Gravity.CENTER_VERTICAL);
-        fab.setBackground(Ui.ripple(this, 0xFFE8DEF8, 20, 0));
+        fab.setBackground(Ui.ripple(this, FAB, 20, 0));
         fab.setElevation(dp(6));
         fab.setPadding(dp(18), 0, dp(22), 0);
         fab.setClickable(true);
-        fab.addView(icon("plus", 0xFF21005D, 24), new LinearLayout.LayoutParams(dp(24), dp(24)));
-        TextView ft = Ui.text(this, "Añadir", 16, 0xFF21005D, true);
+        fab.addView(icon("plus", FAB_INK, 24), new LinearLayout.LayoutParams(dp(24), dp(24)));
+        TextView ft = Ui.text(this, "Añadir", 16, FAB_INK, true);
         ft.setPadding(dp(10), 0, 0, 0);
         fab.addView(ft);
         fab.setOnClickListener(v -> editItem(null));
@@ -136,8 +152,9 @@ public class MainActivity extends Activity {
         Cat cat = store.catOrOther(it.cat);
         int d = it.daysLeft();
         boolean urgent = d <= SOON_DAYS;
-        int c1 = urgent ? 0xFFFFE3D3 : 0xFFDDF3E5, c2 = urgent ? 0xFFFFD0BC : 0xFFC6EBD3;
-        int fg = urgent ? 0xFF5C2400 : 0xFF0F3D24;
+        int c1 = urgent ? c(0xFFFFE3D3, 0xFF5A3418) : c(0xFFDDF3E5, 0xFF1F4D33);
+        int c2 = urgent ? c(0xFFFFD0BC, 0xFF4A2810) : c(0xFFC6EBD3, 0xFF173D28);
+        int fg = urgent ? PEACH_INK : MINT_INK;
         LinearLayout h = new LinearLayout(this);
         h.setGravity(Gravity.CENTER_VERTICAL);
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2});
@@ -150,7 +167,7 @@ public class MainActivity extends Activity {
         LinearLayout num = new LinearLayout(this);
         num.setOrientation(LinearLayout.VERTICAL);
         num.setGravity(Gravity.CENTER);
-        num.setBackground(Ui.round(this, 0xA6FFFFFF, 24));
+        num.setBackground(Ui.round(this, c(0xA6FFFFFF, 0x47000000), 24));
         String big = d < 0 ? "!" : d < 100 ? String.valueOf(d) : String.valueOf(Math.round(d / 30.4));
         String unit = d < 0 ? "vencido" : d == 1 ? "día" : d < 100 ? "días" : "meses";
         TextView bigT = Ui.text(this, big, 40, fg, true);
@@ -196,11 +213,11 @@ public class MainActivity extends Activity {
 
     private View filterChip(String label, String id) {
         boolean on = (id == null && filter == null) || (id != null && id.equals(filter));
-        TextView t = Ui.text(this, label, 13, on ? 0xFF1D192B : 0xFF49454F, true);
+        TextView t = Ui.text(this, label, 13, on ? SEL_INK : OFF_INK, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(14), 0, dp(14), 0);
-        GradientDrawable d = Ui.round(this, on ? 0xFFE8DEF8 : Color.TRANSPARENT, 10);
-        if (!on) d.setStroke(dp(1), 0xFFCAC4D0);
+        GradientDrawable d = Ui.round(this, on ? SEL : Color.TRANSPARENT, 10);
+        if (!on) d.setStroke(dp(1), OUTLINE);
         t.setBackground(d);
         t.setOnClickListener(v -> { filter = id; render(); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34));
@@ -221,7 +238,7 @@ public class MainActivity extends Activity {
         int d = it.daysLeft();
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(Ui.ripple(this, surface, 22, getColor(R.color.line)));
+        c.setBackground(Ui.ripple(this, c(surface, getColor(R.color.card)), 22, c(getColor(R.color.line), 0xFF2B2930)));
         c.setPadding(dp(14), dp(14), dp(14), dp(14));
         c.setClickable(true);
         c.setOnClickListener(v -> editItem(it));
@@ -250,7 +267,7 @@ public class MainActivity extends Activity {
         float frac = Math.max(0.04f, Math.min(1f, 1f - (float) d / period));
         int barColor = d <= 7 ? 0xFFF0897A : d <= SOON_DAYS ? 0xFFF2A672 : 0xFF7FC79A;
         FrameLayout bar = new FrameLayout(this);
-        bar.setBackground(Ui.round(this, getColor(R.color.line), 4));
+        bar.setBackground(Ui.round(this, c(getColor(R.color.line), 0xFF36343B), 4));
         View fill = new View(this);
         fill.setBackground(Ui.round(this, barColor, 4));
         bar.addView(fill, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -266,8 +283,8 @@ public class MainActivity extends Activity {
 
         String chip = d < 0 ? "Vencido" : d == 0 ? "Hoy" : d == 1 ? "Mañana" : d < 60 ? d + " días"
                 : d < 730 ? Math.round(d / 30.4) + " meses" : Math.round(d / 365.0) + " años";
-        int bg = d <= 7 ? getColor(R.color.coral) : d <= SOON_DAYS ? 0xFFFFE3D3 : 0xFFCDEFD9;
-        int fg = d <= 7 ? getColor(R.color.coralInk) : d <= SOON_DAYS ? 0xFF5C2400 : 0xFF0F3D24;
+        int bg = d <= 7 ? c(getColor(R.color.coral), 0xFF6B2420) : d <= SOON_DAYS ? PEACH : MINT;
+        int fg = d <= 7 ? getColor(R.color.coralInk) : d <= SOON_DAYS ? PEACH_INK : MINT_INK;
         TextView ch = Ui.text(this, chip, 13, fg, true);
         ch.setBackground(Ui.round(this, bg, 10));
         ch.setGravity(Gravity.CENTER);
@@ -310,8 +327,8 @@ public class MainActivity extends Activity {
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setBackground(Ui.round(this, getColor(R.color.card), 28));
         c.setPadding(dp(22), dp(28), dp(22), dp(26));
-        ImageView bell = icon("bell", 0xFF5C2400, 32);
-        bell.setBackground(Ui.round(this, 0xFFFFE3D3, 999));
+        ImageView bell = icon("bell", PEACH_INK, 32);
+        bell.setBackground(Ui.round(this, PEACH, 999));
         bell.setPadding(dp(16), dp(16), dp(16), dp(16));
         c.addView(bell, new LinearLayout.LayoutParams(dp(64), dp(64)));
         TextView t = Ui.text(this, "Aún no tienes vencimientos", 18, ink, true);
@@ -350,7 +367,7 @@ public class MainActivity extends Activity {
         LinearLayout dateField = new LinearLayout(this);
         TextView dateText = Ui.text(this, due[0] == 0 ? "Elige la fecha" : Reminders.date(due[0]), 16, ink, false);
         TextView repText = Ui.text(this, repeatName(rep[0]), 16, ink, false);
-        TextView info = Ui.text(this, "", 13.5f, 0xFF5C2400, false);
+        TextView info = Ui.text(this, "", 13.5f, PEACH_INK, false);
 
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(3);
@@ -382,7 +399,7 @@ public class MainActivity extends Activity {
 
         // Fecha
         dateField.setGravity(Gravity.CENTER_VERTICAL);
-        dateField.setBackground(Ui.ripple(this, surface, 16, 0xFFCAC4D0));
+        dateField.setBackground(Ui.ripple(this, FIELD, 16, OUTLINE));
         dateField.setPadding(dp(16), 0, dp(16), 0);
         dateField.addView(icon("cal", mute, 22), new LinearLayout.LayoutParams(dp(22), dp(22)));
         LinearLayout dcol = new LinearLayout(this);
@@ -402,7 +419,7 @@ public class MainActivity extends Activity {
         // Repetición
         LinearLayout repField = new LinearLayout(this);
         repField.setGravity(Gravity.CENTER_VERTICAL);
-        repField.setBackground(Ui.ripple(this, surface, 16, 0xFFCAC4D0));
+        repField.setBackground(Ui.ripple(this, FIELD, 16, OUTLINE));
         repField.setPadding(dp(16), 0, dp(16), 0);
         LinearLayout rcol = new LinearLayout(this);
         rcol.setOrientation(LinearLayout.VERTICAL);
@@ -432,9 +449,9 @@ public class MainActivity extends Activity {
 
         // Aviso
         LinearLayout ib = new LinearLayout(this);
-        ib.setBackground(Ui.round(this, 0xFFFFE3D3, 16));
+        ib.setBackground(Ui.round(this, PEACH, 16));
         ib.setPadding(dp(14), dp(12), dp(14), dp(12));
-        ib.addView(icon("bell", 0xFF5C2400, 20), new LinearLayout.LayoutParams(dp(20), dp(20)));
+        ib.addView(icon("bell", PEACH_INK, 20), new LinearLayout.LayoutParams(dp(20), dp(20)));
         info.setPadding(dp(10), 0, 0, 0);
         ib.addView(info, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         Cat cur = store.cat(cat[0]);
@@ -443,7 +460,7 @@ public class MainActivity extends Activity {
         il.topMargin = dp(12);
         box.addView(ib, il);
 
-        Button save = Ui.button(this, "Guardar", 0xFF21005D, Color.WHITE, 18, 16, 0);
+        Button save = Ui.button(this, "Guardar", PRIMARY, ON_PRIMARY, 18, 16, 0);
         save.setOnClickListener(v -> {
             if (cat[0] == null || cat[0].isEmpty()) { toast("Elige una categoría"); return; }
             String n = name.getText().toString().trim();
@@ -535,8 +552,8 @@ public class MainActivity extends Activity {
                 boolean on = k.equals(icon[0]);
                 ImageView iv = new ImageView(this);
                 iv.setImageResource(Cat.iconRes(k));
-                iv.setImageTintList(ColorStateList.valueOf(on ? Cat.INK[color[0]] : 0xFF49454F));
-                GradientDrawable bg = Ui.round(this, on ? Cat.BG[color[0]] : getColor(R.color.card), 14);
+                iv.setImageTintList(ColorStateList.valueOf(on ? Cat.INK[color[0]] : c(0xFF49454F, 0xFFCAC4D0)));
+                GradientDrawable bg = Ui.round(this, on ? Cat.BG[color[0]] : TILE, 14);
                 if (on) bg.setStroke(dp(1.5f), Cat.INK[color[0]]);
                 iv.setBackground(bg);
                 int pad = (cell - dp(24)) / 2;
@@ -579,10 +596,10 @@ public class MainActivity extends Activity {
             ch.setPadding(dp(12), 0, dp(12), 0);
             Runnable style = () -> {
                 boolean on = offs.contains(o);
-                GradientDrawable d = Ui.round(this, on ? 0xFFE8DEF8 : Color.TRANSPARENT, 10);
-                if (!on) d.setStroke(dp(1), 0xFFCAC4D0);
+                GradientDrawable d = Ui.round(this, on ? SEL : Color.TRANSPARENT, 10);
+                if (!on) d.setStroke(dp(1), OUTLINE);
                 ch.setBackground(d);
-                ch.setTextColor(on ? 0xFF1D192B : 0xFF49454F);
+                ch.setTextColor(on ? SEL_INK : OFF_INK);
             };
             style.run();
             ch.setOnClickListener(v -> {
@@ -600,7 +617,7 @@ public class MainActivity extends Activity {
 
         paint[0].run();
 
-        Button save = Ui.button(this, isNew ? "Crear categoría" : "Guardar", 0xFF21005D, Color.WHITE, 18, 16, 0);
+        Button save = Ui.button(this, isNew ? "Crear categoría" : "Guardar", PRIMARY, ON_PRIMARY, 18, 16, 0);
         save.setOnClickListener(v -> {
             String n = name.getText().toString().trim();
             if (n.isEmpty()) { name.setError("Escribe un nombre"); return; }
@@ -640,7 +657,7 @@ public class MainActivity extends Activity {
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
-        GradientDrawable bg = Ui.round(this, selected ? c.bg() : getColor(R.color.card), 20);
+        GradientDrawable bg = Ui.round(this, selected ? c.bg() : TILE, 20);
         if (selected) bg.setStroke(dp(1.5f), c.ink());
         t.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x22000000), bg, null));
         t.setPadding(dp(6), dp(14), dp(6), dp(12));
@@ -661,11 +678,11 @@ public class MainActivity extends Activity {
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
         GradientDrawable bg = Ui.round(this, Color.TRANSPARENT, 20);
-        bg.setStroke(dp(1.5f), 0xFF9A8FB0, dp(5), dp(4));
+        bg.setStroke(dp(1.5f), c(0xFF9A8FB0, 0xFF938F99), dp(5), dp(4));
         t.setBackground(bg);
         t.setPadding(dp(6), dp(14), dp(6), dp(12));
-        t.addView(icon("plus", 0xFF21005D, 28), new LinearLayout.LayoutParams(dp(28), dp(28)));
-        TextView n = Ui.text(this, "Nueva categoría", 12.5f, 0xFF21005D, true);
+        t.addView(icon("plus", c(0xFF21005D, 0xFFD0BCFF), 28), new LinearLayout.LayoutParams(dp(28), dp(28)));
+        TextView n = Ui.text(this, "Nueva categoría", 12.5f, c(0xFF21005D, 0xFFD0BCFF), true);
         n.setGravity(Gravity.CENTER);
         n.setPadding(0, dp(8), 0, 0);
         t.addView(n);
@@ -723,7 +740,7 @@ public class MainActivity extends Activity {
     private LinearLayout sheetBox(Dialog d, String title) {
         ScrollView sv = new ScrollView(this);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(getColor(R.color.bg));
+        bg.setColor(c(getColor(R.color.bg), getColor(R.color.card)));
         float r = dp(28);
         bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         sv.setBackground(bg);
@@ -731,7 +748,7 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(12), dp(20), dp(24));
         View handle = new View(this);
-        handle.setBackground(Ui.round(this, 0xFFCAC4D0, 4));
+        handle.setBackground(Ui.round(this, OUTLINE, 4));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(dp(32), dp(4));
         hl.gravity = Gravity.CENTER_HORIZONTAL;
         hl.bottomMargin = dp(14);
@@ -772,8 +789,8 @@ public class MainActivity extends Activity {
         e.setTextSize(16);
         e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        GradientDrawable d = Ui.round(this, surface, 16);
-        d.setStroke(dp(1), 0xFFCAC4D0);
+        GradientDrawable d = Ui.round(this, FIELD, 16);
+        d.setStroke(dp(1), OUTLINE);
         e.setBackground(d);
         e.setPadding(dp(16), 0, dp(16), 0);
         return e;

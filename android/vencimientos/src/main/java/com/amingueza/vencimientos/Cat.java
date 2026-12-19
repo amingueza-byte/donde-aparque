@@ -12,8 +12,20 @@ final class Cat {
     static final int[] ALL_OFFSETS = {60, 45, 30, 14, 7, 1, 0};
 
     /** Paleta pastel: fondo e icono/texto. */
-    static final int[] BG = {0xFFD6E8FF, 0xFFCDEFD9, 0xFFFFE3D3, 0xFFFFF1C2, 0xFFFFD9E4, 0xFFE4D7FF, 0xFFD2F1F4, 0xFFE8E2D9};
-    static final int[] INK = {0xFF0B3A75, 0xFF0F3D24, 0xFF5C2400, 0xFF5C4400, 0xFF6B1B3A, 0xFF3E2A6B, 0xFF0E4A50, 0xFF4A3F33};
+    static final int[] BG_LIGHT = {0xFFD6E8FF, 0xFFCDEFD9, 0xFFFFE3D3, 0xFFFFF1C2, 0xFFFFD9E4, 0xFFE4D7FF, 0xFFD2F1F4, 0xFFE8E2D9};
+    static final int[] INK_LIGHT = {0xFF0B3A75, 0xFF0F3D24, 0xFF5C2400, 0xFF5C4400, 0xFF6B1B3A, 0xFF3E2A6B, 0xFF0E4A50, 0xFF4A3F33};
+    /** Modo oscuro: contenedores oscuros con el tono pastel claro encima. */
+    static final int[] BG_DARK = {0xFF1F3B63, 0xFF1F4D33, 0xFF5A3418, 0xFF4D3D10, 0xFF5C2238, 0xFF4A3A73, 0xFF1A4A4F, 0xFF4A4238};
+    static final int[] INK_DARK = {0xFFD6E8FF, 0xFFCDEFD9, 0xFFFFDBC8, 0xFFFFE08A, 0xFFFFD9E4, 0xFFEADDFF, 0xFFC9F0F3, 0xFFEDE4D8};
+    static boolean night = false;
+    static int[] BG = BG_LIGHT;
+    static int[] INK = INK_LIGHT;
+
+    static void setNight(boolean n) {
+        night = n;
+        BG = n ? BG_DARK : BG_LIGHT;
+        INK = n ? INK_DARK : INK_LIGHT;
+    }
 
     static final String[] ICONS = {"pill", "park", "id", "pass", "shield", "cert", "itv", "tooth", "other",
             "paw", "heart", "book", "bag", "card", "home", "plane", "wrench", "gift", "dumb", "glasses",
