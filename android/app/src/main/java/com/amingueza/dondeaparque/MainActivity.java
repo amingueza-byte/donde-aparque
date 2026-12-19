@@ -628,9 +628,9 @@ public class MainActivity extends Activity {
             if (z != null) {
                 long paid = store.paidUntil(), al = store.alarmAt();
                 boolean expired = paid <= System.currentTimeMillis();
-                String t = (z.equals("naranja") ? "Zona naranja" : "Zona azul") + " · pagado hasta las " + Zona.hora(paid)
+                String zt = (z.equals("naranja") ? "Zona naranja" : "Zona azul") + " · pagado hasta las " + Zona.hora(paid)
                         + (expired ? "\nEl tique ha caducado." : al > 0 ? "\nAlarma «Atención coche» a las " + Zona.hora(al) : "");
-                tvZone.setText(t);
+                tvZone.setText(zt);
                 tvZone.setVisibility(View.VISIBLE);
                 btnZone.setText("Cambiar la hora");
                 btnZoneOff.setVisibility(View.VISIBLE);
