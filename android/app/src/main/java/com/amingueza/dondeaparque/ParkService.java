@@ -30,7 +30,7 @@ public class ParkService extends Service {
         if (running) return START_NOT_STICKY;
         running = true;
 
-        Fixer.get(this, 30_000, loc -> {
+        Fixer.get(this, 60_000, loc -> {
             if (loc != null) {
                 new Store(this).saveSpot(loc, true);
                 String hora = new SimpleDateFormat("HH:mm", new Locale("es", "ES")).format(new Date());

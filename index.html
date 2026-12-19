@@ -112,12 +112,36 @@ $('park').addEventListener('click',async()=>{
   await doPark();
 });
 
+// Escucha el GPS un rato y promedia las mejores lecturas (peso 1/precisión²)
+function preciseFix(maxMs,onProgress){
+  return new Promise((res,rej)=>{
+    if(!('geolocation' in navigator))return rej(new Error('Este navegador no permite la ubicación.'));
+    const fixes=[];let done=false,id;
+    const finish=err=>{
+      if(done)return;done=true;clearTimeout(timer);navigator.geolocation.clearWatch(id);
+      if(!fixes.length)return rej(err||new Error('No he podido obtener la ubicación.'));
+      const best=Math.min(...fixes.map(f=>f.acc)),lim=Math.max(best*1.5,best+3);
+      let sw=0,sl=0,sg=0;for(const f of fixes){if(f.acc>lim)continue;const w=1/Math.max(1,f.acc*f.acc);sw+=w;sl+=w*f.lat;sg+=w*f.lng}
+      res({lat:sl/sw,lng:sg/sw,acc:best});
+    };
+    const timer=setTimeout(()=>finish(),maxMs);
+    id=navigator.geolocation.watchPosition(p=>{
+      const f={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};fixes.push(f);
+      onProgress&&onProgress(Math.min(...fixes.map(x=>x.acc)));
+      if(f.acc<=4||fixes.filter(x=>x.acc<=10).length>=6)finish();
+    },e=>{if(e.code===1)finish(new Error('Has denegado el permiso de ubicación. Actívalo en los ajustes del navegador.'))},
+    {enableHighAccuracy:true,maximumAge:0,timeout:maxMs});
+  });
+}
+
 async function doPark(){
   $('park').disabled=true;$('parkTxt').textContent='Buscando GPS…';msg('');
   try{
-    const p=await locate({enableHighAccuracy:true,timeout:20000,maximumAge:0});
-    spot={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now(),note:''};
-    save();render();msg('¡Guardado! Ya puedes irte tranquilo/a.','ok');$('dist').textContent='';
+    const p=await preciseFix(25000,a=>{$('parkTxt').textContent='Afinando… '+Math.round(a)+' m'});
+    spot={lat:p.lat,lng:p.lng,acc:p.acc,t:Date.now(),note:''};
+    save();render();$('dist').textContent='';
+    if(p.acc>20)msg('Guardado, pero con poca precisión ('+Math.round(p.acc)+' m). Si estás a cubierto, sal a cielo abierto y vuelve a pulsar.','err');
+    else msg('¡Guardado con '+Math.round(p.acc)+' m de precisión!','ok');
     try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
   }catch(e){msg(e.message,'err')}
   $('park').disabled=false;$('parkTxt').textContent='He aparcado aquí';

@@ -154,7 +154,9 @@ public class MainActivity extends Activity {
         btnPark.setEnabled(false);
         btnPark.setText("Buscando GPS…");
         msg("", false);
-        Fixer.get(this, 20_000, loc -> {
+        Fixer.get(this, 40_000,
+                acc -> btnPark.setText("Afinando… " + Math.round(acc) + " m"),
+                loc -> {
             busy = false;
             btnPark.setEnabled(true);
             btnPark.setText("He aparcado aquí");
@@ -164,7 +166,11 @@ public class MainActivity extends Activity {
             }
             store.saveSpot(loc, false);
             etNote.setText("");
-            msg("¡Guardado! Ya puedes irte tranquila.", false);
+            if (loc.getAccuracy() > 20) {
+                msg("Guardado, pero con poca precisión (" + Math.round(loc.getAccuracy()) + " m). Si estás a cubierto, sal a cielo abierto y vuelve a pulsar.", true);
+            } else {
+                msg("¡Guardado con " + Math.round(loc.getAccuracy()) + " m de precisión! Ya puedes irte tranquila.", false);
+            }
             vibrate();
             tvDist.setVisibility(View.GONE);
             render();
@@ -210,7 +216,7 @@ public class MainActivity extends Activity {
         }
         tvDist.setVisibility(View.VISIBLE);
         tvDist.setText("Calculando…");
-        Fixer.get(this, 15_000, loc -> {
+        Fixer.get(this, 20_000, loc -> {
             if (loc == null) {
                 tvDist.setVisibility(View.GONE);
                 msg("No he podido obtener tu ubicación.", true);
