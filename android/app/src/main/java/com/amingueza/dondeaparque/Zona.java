@@ -23,6 +23,26 @@ final class Zona {
         return new SimpleDateFormat("HH:mm", new Locale("es", "ES")).format(new Date(t));
     }
 
+    /** «hoy a las 11:20», «mañana a las 9:00» o «el lunes 22 a las 10:00». */
+    static String cuando(long t) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        java.util.Calendar x = java.util.Calendar.getInstance();
+        x.setTimeInMillis(t);
+        int days = (int) Math.round((startOfDay(x) - startOfDay(c)) / 86_400_000.0);
+        String d = days == 0 ? "hoy" : days == 1 ? "mañana"
+                : "el " + new SimpleDateFormat("EEEE d", new Locale("es", "ES")).format(new Date(t));
+        return d + " a las " + hora(t);
+    }
+
+    private static long startOfDay(java.util.Calendar c) {
+        java.util.Calendar k = (java.util.Calendar) c.clone();
+        k.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        k.set(java.util.Calendar.MINUTE, 0);
+        k.set(java.util.Calendar.SECOND, 0);
+        k.set(java.util.Calendar.MILLISECOND, 0);
+        return k.getTimeInMillis();
+    }
+
     /** Devuelve la hora a la que sonará la alarma. */
     static long schedule(Context c, String zone, long paidUntil) {
         long at = Math.max(System.currentTimeMillis() + 30_000L, paidUntil - ANTES_MS);

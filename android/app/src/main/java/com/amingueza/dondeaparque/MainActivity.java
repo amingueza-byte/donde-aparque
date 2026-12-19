@@ -4,6 +4,7 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DatePickerDialog;
 import android.app.NotificationManager;
 import android.app.TimePickerDialog;
 import android.bluetooth.BluetoothAdapter;
@@ -123,9 +124,7 @@ public class MainActivity extends Activity {
         });
 
         btnPark.setOnClickListener(v -> onParkPressed());
-        findViewById(R.id.btnGo).setOnClickListener(v -> navigate());
-        findViewById(R.id.btnMap).setOnClickListener(v -> showMap());
-        findViewById(R.id.btnDist).setOnClickListener(v -> distance());
+        findViewById(R.id.btnGo).setOnClickListener(v -> showMap());
         btnClear.setOnClickListener(v -> confirm("¿Borrar el aparcamiento guardado?", "Borrar", () -> {
             store.clearSpot();
             msg("Aparcamiento borrado.", false);
@@ -334,25 +333,41 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** Pide primero el día y después la hora hasta la que has pagado. */
     private void pickTime(String zone) {
-        Calendar now = Calendar.getInstance();
         Calendar init = Calendar.getInstance();
         if (store.zone() != null && store.paidUntil() > System.currentTimeMillis()) init.setTimeInMillis(store.paidUntil());
         else init.add(Calendar.HOUR_OF_DAY, 1);
-        TimePickerDialog dlg = new TimePickerDialog(this, (v, h, m) -> {
+        DatePickerDialog dd = new DatePickerDialog(this, (v, y, mo, d) -> {
             Calendar c = Calendar.getInstance();
-            c.set(Calendar.HOUR_OF_DAY, h);
-            c.set(Calendar.MINUTE, m);
+            c.setTimeInMillis(init.getTimeInMillis());
+            c.set(y, mo, d);
+            pickHour(zone, c);
+        }, init.get(Calendar.YEAR), init.get(Calendar.MONTH), init.get(Calendar.DAY_OF_MONTH));
+        dd.getDatePicker().setMinDate(System.currentTimeMillis() - 1000);
+        dd.setTitle("¿Qué día caduca el tique de la " + Zona.nombre(zone) + "?");
+        dd.show();
+    }
+
+    private void pickHour(String zone, Calendar day) {
+        TimePickerDialog dlg = new TimePickerDialog(this, (v, hh, mm) -> {
+            Calendar c = Calendar.getInstance();
+            c.setTimeInMillis(day.getTimeInMillis());
+            c.set(Calendar.HOUR_OF_DAY, hh);
+            c.set(Calendar.MINUTE, mm);
             c.set(Calendar.SECOND, 0);
             c.set(Calendar.MILLISECOND, 0);
-            if (c.getTimeInMillis() <= now.getTimeInMillis()) c.add(Calendar.DAY_OF_YEAR, 1);
+            if (c.getTimeInMillis() <= System.currentTimeMillis()) {
+                msg("Esa hora ya ha pasado. Elige una hora posterior.", true);
+                pickHour(zone, day);
+                return;
+            }
             long at = Zona.schedule(this, zone, c.getTimeInMillis());
-            msg("Te avisaré con la alarma «Atención coche» a las " + Zona.hora(at) + ".", false);
+            msg("Te avisaré con la alarma «Atención coche» " + Zona.cuando(at) + ".", false);
             render();
-            pendingZone = zone;
             ensureAlarmPermissions();
-        }, init.get(Calendar.HOUR_OF_DAY), init.get(Calendar.MINUTE), true);
-        dlg.setTitle("¿Hasta qué hora has pagado en la " + Zona.nombre(zone) + "?");
+        }, day.get(Calendar.HOUR_OF_DAY), day.get(Calendar.MINUTE), true);
+        dlg.setTitle("¿Hasta qué hora has pagado?");
         dlg.show();
     }
 
@@ -398,16 +413,6 @@ public class MainActivity extends Activity {
 
     private String ll() { return store.lat() + "," + store.lng(); }
 
-    private void navigate() {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + ll() + "&mode=w"));
-        i.setPackage("com.google.android.apps.maps");
-        try {
-            startActivity(i);
-        } catch (ActivityNotFoundException e) {
-            openUrl("https://www.google.com/maps/dir/?api=1&destination=" + ll() + "&travelmode=walking");
-        }
-    }
-
     private void showMap() {
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + ll() + "?q=" + ll() + "(Mi coche)"));
         try {
@@ -423,29 +428,6 @@ public class MainActivity extends Activity {
         } catch (ActivityNotFoundException e) {
             msg("No encuentro ninguna app de mapas.", true);
         }
-    }
-
-    private void distance() {
-        if (!has(Manifest.permission.ACCESS_FINE_LOCATION)) {
-            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION}, RQ_DIST);
-            return;
-        }
-        tvDist.setVisibility(View.VISIBLE);
-        tvDist.setText("Calculando…");
-        Fixer.get(this, 20_000, loc -> {
-            if (loc == null) {
-                tvDist.setVisibility(View.GONE);
-                msg("No he podido obtener tu ubicación.", true);
-                return;
-            }
-            float[] r = new float[1];
-            Location.distanceBetween(loc.getLatitude(), loc.getLongitude(), store.lat(), store.lng(), r);
-            float m = r[0];
-            String d = m < 1000 ? Math.round(m) + " m"
-                    : String.format(ES, m < 10000 ? "%.1f km" : "%.0f km", m / 1000f);
-            tvDist.setText("Estás a " + d);
-        });
     }
 
     // ---------- Guardado automático ----------
@@ -583,9 +565,6 @@ public class MainActivity extends Activity {
                 if (ok) startPark();
                 else msg("Sin permiso de ubicación no puedo guardar dónde has aparcado.", true);
                 break;
-            case RQ_DIST:
-                if (ok) distance();
-                break;
             case RQ_BT_LIST:
                 if (ok) chooseCar();
                 else msg("Sin permiso de Bluetooth no puedo ver los dispositivos.", true);
@@ -628,8 +607,8 @@ public class MainActivity extends Activity {
             if (z != null) {
                 long paid = store.paidUntil(), al = store.alarmAt();
                 boolean expired = paid <= System.currentTimeMillis();
-                String zt = (z.equals("naranja") ? "Zona naranja" : "Zona azul") + " · pagado hasta las " + Zona.hora(paid)
-                        + (expired ? "\nEl tique ha caducado." : al > 0 ? "\nAlarma «Atención coche» a las " + Zona.hora(al) : "");
+                String zt = (z.equals("naranja") ? "Zona naranja" : "Zona azul") + " · pagado hasta " + Zona.cuando(paid)
+                        + (expired ? "\nEl tique ha caducado." : al > 0 ? "\nAlarma «Atención coche» " + Zona.cuando(al) : "");
                 tvZone.setText(zt);
                 tvZone.setVisibility(View.VISIBLE);
                 btnZone.setText("Cambiar la hora");
