@@ -19,6 +19,7 @@ public class ParkService extends Service {
                 startForeground(Notif.ID_WORK, Notif.working(this));
             }
         } catch (Exception e) {
+            new Store(this).addLog("No se pudo buscar la ubicación en segundo plano (" + e.getClass().getSimpleName() + "). ¿Falta «Permitir todo el tiempo»?");
             Notif.askToPark(this);
             stopSelf();
             return START_NOT_STICKY;
@@ -28,6 +29,7 @@ public class ParkService extends Service {
 
         Fixer.get(this, 60_000, loc -> {
             if (loc == null) {
+                new Store(this).addLog("Sin señal GPS: no se guardó");
                 Notif.show(this, "No he podido guardar dónde has aparcado",
                         "No había señal GPS. Toca aquí para guardarlo a mano.", true);
                 finish();
@@ -35,6 +37,7 @@ public class ParkService extends Service {
             }
             Store st = new Store(this);
             st.newSpot(loc, true);
+            st.addLog("Guardado automático OK (" + Math.round(loc.getAccuracy()) + " m)");
             final long t = st.time();
             final String hora = Zona.hora(System.currentTimeMillis());
             final int prec = Math.round(loc.getAccuracy());

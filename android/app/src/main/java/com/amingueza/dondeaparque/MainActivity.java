@@ -155,6 +155,15 @@ public class MainActivity extends Activity {
         btnPerms.setOnClickListener(v -> nextSetupStep(true));
         btnBattery.setOnClickListener(v -> askBattery());
         btnAutostart.setOnClickListener(v -> openAutostart());
+        findViewById(R.id.btnTestAuto).setOnClickListener(v -> {
+            store.addLog("Prueba manual del guardado automático");
+            try {
+                startForegroundService(new Intent(this, ParkService.class));
+                msg("Prueba en marcha: en unos segundos te llegará la notificación «Coche aparcado».", false);
+            } catch (Exception e) {
+                msg("No se pudo iniciar la prueba: " + e.getClass().getSimpleName(), true);
+            }
+        });
         swAuto.setOnCheckedChangeListener((b, on) -> {
             if (ignoreSwitch) return;
             store.setAuto(on);
@@ -692,6 +701,10 @@ public class MainActivity extends Activity {
         boolean bat = ignoringBattery();
         line(sb, "Sin ahorro de batería", bat);
         tvPerms.setText(sb.toString().trim());
+        String log = store.log();
+        ((TextView) findViewById(R.id.tvLog)).setText(log.isEmpty()
+                ? "Todavía no ha llegado ningún aviso del Bluetooth. Si has desconectado el coche y aquí no sale nada, el móvil está bloqueando la app: activa el inicio automático."
+                : log);
         btnPerms.setVisibility(allOk ? View.GONE : View.VISIBLE);
         btnBattery.setVisibility(bat ? View.GONE : View.VISIBLE);
 

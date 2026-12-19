@@ -86,5 +86,16 @@ final class Store {
 
     String carAddr() { return p.getString("carAddr", null); }
     String carName() { return p.getString("carName", null); }
+    /** Registro de lo último que ha pasado con el guardado automático (para encontrar fallos). */
+    String log() { return p.getString("log", ""); }
+    void addLog(String line) {
+        String t = new java.text.SimpleDateFormat("dd/MM HH:mm", new java.util.Locale("es", "ES")).format(new java.util.Date());
+        String all = t + "  " + line + "\n" + log();
+        String[] lines = all.split("\n");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < Math.min(6, lines.length); i++) sb.append(lines[i]).append('\n');
+        p.edit().putString("log", sb.toString().trim()).apply();
+    }
+
     void setCar(String addr, String name) { p.edit().putString("carAddr", addr).putString("carName", name).apply(); }
 }

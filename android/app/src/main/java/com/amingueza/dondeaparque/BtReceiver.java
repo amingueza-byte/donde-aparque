@@ -19,12 +19,20 @@ public class BtReceiver extends BroadcastReceiver {
 
         Store s = new Store(ctx);
         String car = s.carAddr();
-        if (!s.auto() || car == null) return;
-
         BluetoothDevice d = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-        String addr = null;
-        try { if (d != null) addr = d.getAddress(); } catch (SecurityException ignored) { }
-        if (addr == null || !car.equalsIgnoreCase(addr)) return;
+        String addr = null, name = null;
+        try { if (d != null) { addr = d.getAddress(); name = d.getName(); } } catch (SecurityException ignored) { }
+        String who = name != null ? name : addr != null ? addr : "dispositivo desconocido";
+        boolean isCar = addr != null && car != null && car.equalsIgnoreCase(addr);
+        if (!s.auto() || car == null) {
+            s.addLog((connected ? "Conectado " : "Desconectado ") + who + " (guardado automático desactivado)");
+            return;
+        }
+        if (!isCar) {
+            if (disconnected) s.addLog("Desconectado " + who + " (no es el coche elegido)");
+            return;
+        }
+        s.addLog((connected ? "Coche conectado" : "Coche desconectado") + ": " + who);
 
         if (connected) {
             // Vuelves al coche. Si el aparcamiento tiene más de 2 minutos (no es un corte breve), se borra.
@@ -38,6 +46,7 @@ public class BtReceiver extends BroadcastReceiver {
             ctx.startForegroundService(new Intent(ctx, ParkService.class));
         } catch (Exception e) {
             // Android no deja arrancar el servicio ahora: al menos avisamos
+            s.addLog("Android no dejó buscar la ubicación: " + e.getClass().getSimpleName());
             Notif.askToPark(ctx);
         }
     }

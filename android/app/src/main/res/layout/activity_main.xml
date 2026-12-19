@@ -410,6 +410,31 @@
                     style="@style/Btn"
                     android:layout_marginTop="10dp"
                     android:text="Xiaomi: activar inicio automático" />
+
+                <Button
+                    android:id="@+id/btnTestAuto"
+                    style="@style/Btn"
+                    android:layout_marginTop="10dp"
+                    android:text="Probar el guardado automático" />
+
+                <TextView
+                    style="@style/Label"
+                    android:layout_marginTop="16dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Últimos eventos del Bluetooth"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvLog"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_input"
+                    android:lineSpacingExtra="4dp"
+                    android:padding="12dp"
+                    android:textColor="@color/ink"
+                    android:textIsSelectable="true"
+                    android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
 
