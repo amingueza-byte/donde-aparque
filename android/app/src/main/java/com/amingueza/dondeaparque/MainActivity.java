@@ -79,6 +79,8 @@ public class MainActivity extends Activity {
     private TextView tvArrow, tvAutoSummary;
     /** null = decide la app (plegado si todo está configurado); true/false = lo ha elegido la usuaria. */
     private Boolean autoOpen = null;
+    private TextView tvAddr, tvCity;
+    private long geoFor = -1;   // aparcamiento para el que ya se está buscando la calle
     private boolean busy = false;
     private boolean ignoreSwitch = false;
 
@@ -111,6 +113,8 @@ public class MainActivity extends Activity {
         btnZone = findViewById(R.id.btnZone);
         btnZoneOff = findViewById(R.id.btnZoneOff);
         tvZone = findViewById(R.id.tvZone);
+        tvAddr = findViewById(R.id.tvAddr);
+        tvCity = findViewById(R.id.tvCity);
         autoBody = findViewById(R.id.autoBody);
         tvArrow = findViewById(R.id.tvArrow);
         tvAutoSummary = findViewById(R.id.tvAutoSummary);
@@ -240,6 +244,35 @@ public class MainActivity extends Activity {
             tvDist.setVisibility(View.GONE);
             render();
             askZone(true);
+        });
+    }
+
+    // ---------- Dirección ----------
+
+    private void showAddress() {
+        String street = store.street();
+        if (street != null) {
+            tvAddr.setText(street);
+            tvAddr.setVisibility(View.VISIBLE);
+            String city = store.city();
+            tvCity.setText(city != null ? city + " · dirección aproximada" : "Dirección aproximada");
+            tvCity.setVisibility(View.VISIBLE);
+            return;
+        }
+        tvCity.setVisibility(View.GONE);
+        final long t = store.time();
+        if (geoFor == t) return;            // ya se está buscando
+        geoFor = t;
+        tvAddr.setText("Buscando la calle…");
+        tvAddr.setVisibility(View.VISIBLE);
+        Geo.lookup(this, store.lat(), store.lng(), (st, city) -> {
+            if (st == null) {
+                tvAddr.setVisibility(View.GONE);   // sin internet: se reintenta al volver a abrir la app
+                geoFor = -1;
+                return;
+            }
+            store.setAddress(t, st, city);
+            render();
         });
     }
 
@@ -614,6 +647,7 @@ public class MainActivity extends Activity {
                 etNote.setText(store.note());
             }
             loadPhoto();
+            showAddress();
             String z = store.zone();
             if (z != null) {
                 long paid = store.paidUntil(), al = store.alarmAt();

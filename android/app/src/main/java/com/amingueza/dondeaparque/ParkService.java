@@ -27,17 +27,38 @@ public class ParkService extends Service {
         running = true;
 
         Fixer.get(this, 60_000, loc -> {
-            if (loc != null) {
-                new Store(this).newSpot(loc, true);
-                Notif.parked(this, Zona.hora(System.currentTimeMillis()), Math.round(loc.getAccuracy()));
-            } else {
+            if (loc == null) {
                 Notif.show(this, "No he podido guardar dónde has aparcado",
                         "No había señal GPS. Toca aquí para guardarlo a mano.", true);
+                finish();
+                return;
             }
-            stopForeground(STOP_FOREGROUND_REMOVE);
-            stopSelf();
+            Store st = new Store(this);
+            st.newSpot(loc, true);
+            final long t = st.time();
+            final String hora = Zona.hora(System.currentTimeMillis());
+            final int prec = Math.round(loc.getAccuracy());
+            final boolean[] sent = {false};
+            final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            // Busca la calle (máx. 8 s) para ponerla en la notificación
+            Runnable send = () -> {
+                if (sent[0]) return;
+                sent[0] = true;
+                Notif.parked(this, hora, prec, st.street());
+                finish();
+            };
+            Geo.lookup(this, loc.getLatitude(), loc.getLongitude(), (street, city) -> {
+                st.setAddress(t, street, city);
+                send.run();
+            });
+            h.postDelayed(send, 8_000);
         });
         return START_NOT_STICKY;
+    }
+
+    private void finish() {
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
     }
 
     @Override

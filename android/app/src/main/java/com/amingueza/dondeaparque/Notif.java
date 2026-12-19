@@ -74,9 +74,10 @@ final class Notif {
     }
 
     /** Coche aparcado, con botones para avisar de zona azul o naranja. */
-    static void parked(Context c, String hora, int precision) {
+    static void parked(Context c, String hora, int precision, String street) {
         channels(c);
-        String text = "Guardado con " + precision + " m de precisión. ¿Has aparcado en zona azul o naranja?";
+        String text = (street != null ? street + ". " : "")
+                + "Guardado con " + precision + " m de precisión. ¿Has aparcado en zona azul o naranja?";
         Notification n = new Notification.Builder(c, CH_RESULT)
                 .setSmallIcon(R.drawable.ic_notif)
                 .setContentTitle("Coche aparcado a las " + hora)

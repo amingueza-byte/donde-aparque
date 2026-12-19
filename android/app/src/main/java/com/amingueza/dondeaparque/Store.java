@@ -38,14 +38,23 @@ final class Store {
                 .putLong("t", System.currentTimeMillis())
                 .putBoolean("viaAuto", viaAuto)
                 .putString("note", "")
+                .remove("street").remove("city")
                 .apply();
+    }
+
+    String street() { return p.getString("street", null); }
+    String city() { return p.getString("city", null); }
+    void setAddress(long forTime, String street, String city) {
+        if (forTime != time() || street == null) return;   // por si mientras tanto se aparcó en otro sitio
+        p.edit().putString("street", street).putString("city", city).apply();
     }
 
     /** Borra todo lo del aparcamiento actual (ubicación, nota, foto y aviso de zona). */
     void clearSpot() {
         Zona.cancel(ctx);
         photo().delete();
-        p.edit().remove("lat").remove("lng").remove("acc").remove("t").remove("note").remove("viaAuto").apply();
+        p.edit().remove("lat").remove("lng").remove("acc").remove("t").remove("note").remove("viaAuto")
+                .remove("street").remove("city").apply();
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) nm.cancel(Notif.ID_RESULT);
     }
