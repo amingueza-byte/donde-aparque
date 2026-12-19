@@ -29,7 +29,7 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk DondeAparque.apk
           cp android/mama/build/outputs/apk/debug/mama-debug.apk MamaEstaBien.apk
-          cp android/vencimientos/build/outputs/apk/debug/vencimientos-debug.apk Vencimientos.apk
-          gh release create "v1.${{ github.run_number }}" DondeAparque.apk MamaEstaBien.apk Vencimientos.apk \
+          cp android/vencimientos/build/outputs/apk/debug/vencimientos-debug.apk Avisame.apk
+          gh release create "v1.${{ github.run_number }}" DondeAparque.apk MamaEstaBien.apk Avisame.apk \
             --title "Apps 1.${{ github.run_number }}" \
-            --notes "Dónde aparqué, Mamá está bien y Vencimientos." --latest
+            --notes "Dónde aparqué, Mamá está bien y Avísame." --latest

@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
         int soon = 0;
         for (Item it : items) if (it.daysLeft() <= SOON_DAYS) soon++;
 
-        col.addView(Ui.text(this, "Vencimientos", 30, ink, false));
+        col.addView(Ui.text(this, "Avísame", 30, ink, false));
         String sub = items.isEmpty() ? "Que no se te pase ninguna fecha."
                 : items.size() + (items.size() == 1 ? " fecha guardada" : " fechas guardadas") + (soon > 0 ? " · " + soon + " pronto" : "");
         TextView s = Ui.text(this, sub, 15, mute, false);
