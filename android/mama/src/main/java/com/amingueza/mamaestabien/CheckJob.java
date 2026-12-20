@@ -14,7 +14,7 @@ public class CheckJob extends JobService {
     static void schedule(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         Cfg f = new Cfg(c);
-        if (!Cfg.YO.equals(f.mode()) || f.code() == null) { js.cancel(ID); return; }
+        if (f.mode() == null || f.code() == null) { js.cancel(ID); return; }
         if (js.getPendingJob(ID) != null) return;
         js.schedule(new JobInfo.Builder(ID, new ComponentName(c, CheckJob.class))
                 .setPeriodic(15 * 60_000L)
@@ -26,8 +26,13 @@ public class CheckJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         Cfg f = new Cfg(this);
-        if (!Cfg.YO.equals(f.mode()) || f.topic() == null) return false;
+        if (f.mode() == null || f.topic() == null) return false;
+        if (Cfg.MAMA.equals(f.mode())) {
+            new Thread(() -> { Sync.pull(this); jobFinished(params, false); }).start();
+            return true;
+        }
         new Thread(() -> {
+            Sync.publishIfNeeded(this, false);
             try {
                 long since = Math.max(f.notifiedOk() + 1000, System.currentTimeMillis() - 24 * 3600_000L);
                 long ok = Ntfy.lastOkSince(f.topic(), since);

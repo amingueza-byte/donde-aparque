@@ -49,6 +49,12 @@ final class Cfg {
         return sb.toString();
     }
     String topic() { return code() == null ? null : "mamaok" + code(); }
+    /** Canal aparte para la configuración (así no sale en la app ntfy). */
+    String cfgTopic() { return code() == null ? null : "mamaok" + code() + "cfg"; }
+    long cfgTime() { return p.getLong("cfgTime", 0); }
+    void setCfgTime(long t) { p.edit().putLong("cfgTime", t).apply(); }
+    long cfgSent() { return p.getLong("cfgSent", 0); }
+    void setCfgSent(long t) { p.edit().putLong("cfgSent", t).apply(); }
 
     /** Horas de los avisos, en minutos desde medianoche. */
     int t1() { return p.getInt("t1", 12 * 60); }

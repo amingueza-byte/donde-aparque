@@ -73,4 +73,52 @@ final class Ntfy {
             if (c != null) c.disconnect();
         }
     }
+
+    /** Publica las horas («cfg:720,1200»). Devuelve true si llegó. */
+    static boolean sendCfg(String cfgTopic, int t1, int t2) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(BASE + cfgTopic).openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(10_000);
+            c.setReadTimeout(10_000);
+            c.setDoOutput(true);
+            try (OutputStream o = c.getOutputStream()) {
+                o.write(("cfg:" + t1 + "," + t2).getBytes(StandardCharsets.UTF_8));
+            }
+            return c.getResponseCode() / 100 == 2;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** La configuración más reciente desde «sinceMs»: {hora_ms, t1, t2} o null. */
+    static long[] lastCfgSince(String cfgTopic, long sinceMs) throws IOException {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(BASE + cfgTopic + "/json?poll=1&since=" + (sinceMs / 1000)).openConnection();
+            c.setConnectTimeout(10_000);
+            c.setReadTimeout(10_000);
+            if (c.getResponseCode() / 100 != 2) throw new IOException("HTTP " + c.getResponseCode());
+            long[] best = null;
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    try {
+                        JSONObject o = new JSONObject(line.trim());
+                        String m = o.optString("message");
+                        if (!"message".equals(o.optString("event")) || !m.startsWith("cfg:")) continue;
+                        String[] p = m.substring(4).split(",");
+                        long t = o.optLong("time") * 1000L;
+                        if (best == null || t > best[0]) best = new long[]{t, Long.parseLong(p[0].trim()), Long.parseLong(p[1].trim())};
+                    } catch (Exception ignored) { }
+                }
+            }
+            return best;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
 }

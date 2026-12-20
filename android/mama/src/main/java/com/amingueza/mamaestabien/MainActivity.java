@@ -71,6 +71,14 @@ public class MainActivity extends Activity {
         super.onResume();
         Sched.plan(this);
         render();
+        // Al abrir la app: el móvil de mamá mira si hay horas nuevas; el mío las vuelve a publicar si hace falta
+        new Thread(() -> {
+            if (Cfg.MAMA.equals(f.mode())) {
+                if (Sync.pull(this)) runOnUiThread(this::render);
+            } else {
+                Sync.publishIfNeeded(this, false);
+            }
+        }).start();
     }
 
     // ================= Pantalla =================
@@ -476,6 +484,7 @@ public class MainActivity extends Activity {
                 Sched.plan(this);
                 render();
                 askPermissions();
+                new Thread(() -> { if (Sync.pull(this)) runOnUiThread(this::render); }).start();
             });
             row.addView(paste, new LinearLayout.LayoutParams(0, dp(52), 1f));
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(52), 1f);
@@ -519,7 +528,12 @@ public class MainActivity extends Activity {
 
     private void timesCard() {
         LinearLayout c = card("Horas de los avisos");
-        if (Cfg.YO.equals(f.mode())) c.addView(label("Tienen que ser las mismas que en el móvil de mamá."));
+        if (Cfg.MAMA.equals(f.mode())) {
+            c.addView(Ui.text(this, Cfg.hhmm(f.t1()) + "  y  " + Cfg.hhmm(f.t2()), 22, ink, true));
+            c.addView(label("Se cambian desde tu móvil y aquí se actualizan solas."));
+            return;
+        }
+        c.addView(label("El móvil de mamá se actualiza solo con estas horas (puede tardar hasta 15 minutos)."));
         LinearLayout row = new LinearLayout(this);
         Button a = Ui.button(this, Cfg.hhmm(f.t1()), getColor(R.color.btn), ink, 18, 20, line);
         Button b = Ui.button(this, Cfg.hhmm(f.t2()), getColor(R.color.btn), ink, 18, 20, line);
@@ -541,6 +555,11 @@ public class MainActivity extends Activity {
             if (first) f.setTimes(t, f.t2()); else f.setTimes(f.t1(), t);
             Sched.plan(this);
             render();
+            new Thread(() -> {
+                Sync.publishIfNeeded(this, true);
+                runOnUiThread(() -> Toast.makeText(this, new Cfg(this).cfgSent() > System.currentTimeMillis() - 60_000L
+                        ? "Horas enviadas al móvil de mamá." : "No hay internet: se enviarán más tarde.", Toast.LENGTH_LONG).show());
+            }).start();
         }, cur / 60, cur % 60, true).show();
     }
 
