@@ -15,9 +15,12 @@ public class CheckJob extends JobService {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         Cfg f = new Cfg(c);
         if (f.mode() == null || f.code() == null) { js.cancel(ID); return; }
-        if (js.getPendingJob(ID) != null) return;
+        // Con avisos al instante (ntfy en los dos móviles) basta con una comprobación por hora
+        long period = (f.myEndpoint() != null && f.peerEndpoint() != null) ? 60 * 60_000L : 15 * 60_000L;
+        JobInfo cur = js.getPendingJob(ID);
+        if (cur != null && cur.getIntervalMillis() == period) return;
         js.schedule(new JobInfo.Builder(ID, new ComponentName(c, CheckJob.class))
-                .setPeriodic(15 * 60_000L)
+                .setPeriodic(period)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .build());
