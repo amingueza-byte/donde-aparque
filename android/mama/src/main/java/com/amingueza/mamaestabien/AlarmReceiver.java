@@ -26,6 +26,12 @@ public class AlarmReceiver extends BroadcastReceiver {
             if (!Cfg.MAMA.equals(f.mode()) || slot == 0) return;
             if (!f.answered(slot)) {
                 Notif.ask(c, slot);
+                // Con «Mostrar sobre otras apps», la pantalla sale aunque esté usando el móvil
+                if (android.provider.Settings.canDrawOverlays(c)) {
+                    try {
+                        c.startActivity(new Intent(c, AskActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (Exception ignored) { }
+                }
                 if (attempt < 2) Sched.reask(c, slot, attempt + 1);   // insiste a los 15 y 30 min
             }
             return;

@@ -36,10 +36,14 @@ import java.io.IOException;
 /** Pantalla principal: elegir el tipo de móvil, vincular, horarios y permisos. */
 public class MainActivity extends Activity {
     private static final int RQ_NOTIF = 1;
+    private static final int RQ_CALL_NOW = 2;
+    private static final int RQ_CALL_SETUP = 3;
 
     private Cfg f;
     private LinearLayout col;
     private int ink, mute, card, line;
+    /** En el móvil de mamá ya configurado, los ajustes están escondidos tras el engranaje. */
+    private boolean settingsOpen = false;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -73,14 +77,25 @@ public class MainActivity extends Activity {
 
     private void render() {
         col.removeAllViews();
-        header();
         String mode = f.mode();
+        if (Cfg.MAMA.equals(mode) && f.code() != null && !settingsOpen) {
+            simpleMom();
+            return;
+        }
+        header();
         if (mode == null) chooser();
         else if (Cfg.YO.equals(mode)) myPhone();
         else momPhone();
         if (mode != null) {
             timesCard();
             permsCard();
+            if (Cfg.MAMA.equals(mode) && f.code() != null) {
+                Button back = Ui.button(this, "Volver a la pantalla de mamá", getColor(R.color.sky1), getColor(R.color.skyInk), 18, 15, 0);
+                back.setOnClickListener(v -> { settingsOpen = false; render(); });
+                LinearLayout.LayoutParams bl = match(dp(52));
+                bl.topMargin = dp(16);
+                col.addView(back, bl);
+            }
             Button change = Ui.button(this, "Cambiar el tipo de móvil", Color.TRANSPARENT, mute, 18, 14, 0);
             change.setOnClickListener(v -> confirm("¿Cambiar el tipo de móvil? Tendrás que volver a configurarlo.", "Cambiar", () -> {
                 f.setMode(null);
@@ -281,7 +296,98 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    // ---------- Móvil de mamá ----------
+    // ---------- Móvil de mamá: pantalla sencilla ----------
+
+    private void simpleMom() {
+        LinearLayout root = col;
+        // Cabecera: «Hola» y engranaje (mantener pulsado para abrir los ajustes)
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(Ui.text(this, "Hola", 32, ink, false), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView gear = new ImageView(this);
+        gear.setImageResource(R.drawable.ic_gear);
+        gear.setPadding(dp(10), dp(10), dp(10), dp(10));
+        gear.setOnClickListener(v -> Toast.makeText(this, "Mantén pulsado para abrir los ajustes", Toast.LENGTH_SHORT).show());
+        gear.setOnLongClickListener(v -> { settingsOpen = true; render(); return true; });
+        row.addView(gear, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        root.addView(row);
+
+        ImageView heart = new ImageView(this);
+        heart.setImageResource(R.drawable.ic_heart);
+        heart.setBackground(Ui.round(this, getColor(R.color.lav), 999));
+        heart.setPadding(dp(16), dp(16), dp(16), dp(16));
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(dp(64), dp(64));
+        hl.topMargin = dp(20);
+        root.addView(heart, hl);
+        TextView q = Ui.text(this, "¿Qué tal estás hoy?", 26, ink, false);
+        q.setPadding(0, dp(14), 0, dp(24));
+        root.addView(q);
+
+        // Botón verde enorme
+        LinearLayout ok = new LinearLayout(this);
+        ok.setOrientation(LinearLayout.VERTICAL);
+        ok.setGravity(Gravity.CENTER);
+        ok.setBackground(Ui.ripple(this, getColor(R.color.mint), 40, 0));
+        ok.setClickable(true);
+        ImageView chk = new ImageView(this);
+        chk.setImageResource(R.drawable.ic_check_big);
+        ok.addView(chk, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        TextView okT = Ui.text(this, "Estoy bien", 40, getColor(R.color.mintInk), true);
+        okT.setGravity(Gravity.CENTER);
+        ok.addView(okT);
+        TextView okS = Ui.text(this, "Pulsa para avisar que todo va bien", 16, getColor(R.color.mintInk), false);
+        okS.setAlpha(0.85f);
+        okS.setGravity(Gravity.CENTER);
+        ok.addView(okS);
+        ok.setOnClickListener(v -> {
+            OkSender.send(this, this::render);
+            okT.setText("¡Gracias!");
+            okS.setText("Ya está avisado");
+        });
+        root.addView(ok, match(dp(230)));
+
+        // Botón rojo
+        LinearLayout help = new LinearLayout(this);
+        help.setGravity(Gravity.CENTER);
+        help.setBackground(Ui.ripple(this, getColor(R.color.coral), 32, 0));
+        help.setClickable(true);
+        ImageView ph = new ImageView(this);
+        ph.setImageResource(R.drawable.ic_phone_white);
+        ph.setBackground(Ui.round(this, 0xFFC62828, 999));
+        ph.setPadding(dp(13), dp(13), dp(13), dp(13));
+        help.addView(ph, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        TextView hT = Ui.text(this, "Necesito ayuda", 28, getColor(R.color.coralInk), true);
+        hT.setPadding(dp(14), 0, 0, 0);
+        help.addView(hT);
+        help.setOnClickListener(v -> {
+            if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.CALL_PHONE}, RQ_CALL_NOW);
+            } else {
+                Help.call(this);
+            }
+        });
+        LinearLayout.LayoutParams hp = match(dp(120));
+        hp.topMargin = dp(16);
+        root.addView(help, hp);
+
+        // Estado
+        long now = System.currentTimeMillis();
+        String st = "Próximo aviso: " + when(f.nextSlot(now + 1000));
+        TextView stT = Ui.text(this, st, 15, mute, false);
+        stT.setGravity(Gravity.CENTER);
+        stT.setPadding(0, dp(18), 0, 0);
+        root.addView(stT, match());
+        long last = f.lastPress();
+        if (last > 0 && DateUtils.isToday(last)) {
+            TextView l = Ui.text(this, (f.pending() > 0 ? "Avisado hoy a las " + Notif.hora(last) + " (se enviará al tener internet)"
+                    : "✓ Avisado hoy a las " + Notif.hora(last)), 15, getColor(R.color.green), true);
+            l.setGravity(Gravity.CENTER);
+            l.setPadding(0, dp(4), 0, 0);
+            root.addView(l, match());
+        }
+    }
+
+    // ---------- Móvil de mamá: ajustes ----------
 
     private void momPhone() {
         LinearLayout okCard = new LinearLayout(this);
@@ -380,8 +486,30 @@ public class MainActivity extends Activity {
             c.addView(row, rlp);
         }
 
+        LinearLayout hc = card("Botón rojo «Necesito ayuda»");
+        hc.addView(label("Teléfono al que llamará el botón rojo:"));
+        EditText hp = new EditText(this);
+        hp.setHint("Tu número de teléfono");
+        hp.setText(f.helpPhone());
+        hp.setInputType(InputType.TYPE_CLASS_PHONE);
+        hp.setTextColor(ink);
+        hp.setHintTextColor(mute);
+        hp.setBackground(Ui.round(this, getColor(R.color.btn), 16));
+        hp.setPadding(dp(16), 0, dp(16), 0);
+        hp.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int d) { }
+            @Override public void afterTextChanged(Editable s) { f.setHelpPhone(s.toString()); }
+        });
+        LinearLayout.LayoutParams hpl = match(dp(52));
+        hpl.topMargin = dp(10);
+        hc.addView(hp, hpl);
+
         Button test = Ui.button(this, "Probar el aviso", getColor(R.color.btn), ink, 18, 15, line);
-        test.setOnClickListener(v -> Notif.ask(this, System.currentTimeMillis()));
+        test.setOnClickListener(v -> {
+            Notif.ask(this, System.currentTimeMillis());
+            startActivity(new Intent(this, AskActivity.class));
+        });
         LinearLayout.LayoutParams tlp = match(dp(52));
         tlp.topMargin = dp(12);
         col.addView(test, tlp);
@@ -421,7 +549,10 @@ public class MainActivity extends Activity {
         boolean full = fullScreenOk();
         boolean bat = ignoringBattery();
         boolean exact = Sched.canExact(this);
-        if (notif && full && bat && exact) {
+        boolean mom = Cfg.MAMA.equals(f.mode());
+        boolean overlay = !mom || Settings.canDrawOverlays(this);
+        boolean call = !mom || has(Manifest.permission.CALL_PHONE);
+        if (notif && full && bat && exact && overlay && call) {
             TextView ok = label("✓ Todos los permisos están bien.");
             ok.setTextColor(getColor(R.color.green));
             ok.setPadding(dp(4), dp(16), dp(4), 0);
@@ -434,6 +565,8 @@ public class MainActivity extends Activity {
         if (!full) sb.append("✗  Avisos a pantalla completa\n");
         if (!exact) sb.append("✗  Alarmas a la hora exacta\n");
         if (!bat) sb.append("✗  Sin ahorro de batería\n");
+        if (!overlay) sb.append("✗  Mostrar sobre otras apps (aviso a pantalla completa)\n");
+        if (!call) sb.append("✗  Hacer llamadas (botón rojo)\n");
         TextView t = Ui.text(this, sb.toString().trim(), 15, ink, false);
         t.setLineSpacing(dp(4), 1f);
         c.addView(t);
@@ -462,12 +595,26 @@ public class MainActivity extends Activity {
             @SuppressLint("BatteryLife") Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                     Uri.parse("package:" + getPackageName()));
             open(i);
+            return;
+        }
+        if (Cfg.MAMA.equals(f.mode())) {
+            if (!Settings.canDrawOverlays(this)) {
+                open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                return;
+            }
+            if (!has(Manifest.permission.CALL_PHONE)) {
+                requestPermissions(new String[]{Manifest.permission.CALL_PHONE}, RQ_CALL_SETUP);
+            }
         }
     }
 
     @Override
     public void onRequestPermissionsResult(int rq, String[] p, int[] r) {
         super.onRequestPermissionsResult(rq, p, r);
+        if (rq == RQ_CALL_NOW) {
+            Help.call(this);        // con permiso llama; sin permiso abre el teclado con el número
+            return;
+        }
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) askPermissions();
         render();
     }

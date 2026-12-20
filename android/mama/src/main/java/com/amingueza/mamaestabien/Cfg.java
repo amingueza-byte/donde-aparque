@@ -59,6 +59,9 @@ final class Cfg {
     int margin() { return p.getInt("margin", 60); }
     void setMargin(int m) { p.edit().putInt("margin", m).apply(); }
 
+    String helpPhone() { return p.getString("helpPhone", ""); }
+    void setHelpPhone(String s) { p.edit().putString("helpPhone", s).apply(); }
+
     String phone() { return p.getString("phone", ""); }
     void setPhone(String s) { p.edit().putString("phone", s).apply(); }
 
