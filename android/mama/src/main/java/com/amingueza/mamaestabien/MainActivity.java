@@ -515,15 +515,11 @@ public class MainActivity extends Activity {
         }), new LinearLayout.LayoutParams(0, dp(92), 1f));
         LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(0, dp(92), 1f);
         ql.leftMargin = dp(10);
-        acts.addView(quick("Comprobar ahora", R.drawable.ic_refresh, R.color.lav, R.color.lavInk, this::checkNow), ql);
+        acts.addView(quick("Preguntar a mamá ahora", R.drawable.ic_bell, R.color.peach, R.color.peachInk,
+                () -> confirm("¿Enviar ahora a mamá el aviso «¿Estás bien?»?", "Enviar", this::askNow)), ql);
         LinearLayout.LayoutParams al = match();
         al.topMargin = dp(14);
         col.addView(acts, al);
-        Button askB = Ui.button(this, "Preguntar a mamá ahora", getColor(R.color.peach), getColor(R.color.peachInk), 20, 16, 0);
-        askB.setOnClickListener(v -> confirm("¿Enviar ahora a mamá el aviso «¿Estás bien?»?", "Enviar", this::askNow));
-        LinearLayout.LayoutParams abl = match(dp(56));
-        abl.topMargin = dp(10);
-        col.addView(askB, abl);
 
         // Hoy
         TextView sec = Ui.text(this, "HOY", 13, mute, true);
