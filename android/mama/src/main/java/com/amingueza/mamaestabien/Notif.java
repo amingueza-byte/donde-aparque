@@ -69,14 +69,14 @@ final class Notif {
         if (!delayedScreen) nb.setFullScreenIntent(fullPi, true);
         Notification n = nb
                 .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle("❤️ ¿Estás bien?")
+                .setContentTitle("👍 ¿Estás bien?")
                 .setContentText("Pulsa «Estoy bien» para que sepan que todo va bien.")
                 .setLargeIcon(card(c))
                 .setStyle(new Notification.BigPictureStyle().bigPicture(card(c))
                         .setSummaryText("Pulsa «Estoy bien» para que sepan que todo va bien."))
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setColor(0xFFE8618C)
+                .setColor(0xFF2E9D5B)
                 .setContentIntent(fullPi)
                 .addAction(okAction)
                 .extend(new Notification.WearableExtender().addAction(okAction))
@@ -176,29 +176,24 @@ final class Notif {
                 .build();
     }
 
-    /** Imagen llamativa para el reloj: fondo rosa, corazón grande y «¿Estás bien?». */
+    /** Imagen llamativa para el reloj: fondo verde, 👍 grande y «¿Estás bien?». */
     private static android.graphics.Bitmap card(Context c) {
         int w = 480, h = 480;
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas cv = new android.graphics.Canvas(b);
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new android.graphics.LinearGradient(0, 0, w, h, 0xFFFF9EC0, 0xFFE8618C, android.graphics.Shader.TileMode.CLAMP));
+        p.setShader(new android.graphics.LinearGradient(0, 0, w, h, 0xFF8FE0AE, 0xFF2E9D5B, android.graphics.Shader.TileMode.CLAMP));
         cv.drawRect(0, 0, w, h, p);
         p.setShader(null);
-        p.setColor(0x33FFFFFF);
+        p.setColor(0x26FFFFFF);
         cv.drawCircle(w / 2f, 190, 130, p);
-        // corazón
-        android.graphics.Path heart = new android.graphics.Path();
-        float cx = w / 2f, cy = 195, s = 4.2f;
-        heart.moveTo(cx, cy + 22 * s);
-        heart.cubicTo(cx - 34 * s, cy - 2 * s, cx - 22 * s, cy - 30 * s, cx, cy - 14 * s);
-        heart.cubicTo(cx + 22 * s, cy - 30 * s, cx + 34 * s, cy - 2 * s, cx, cy + 22 * s);
         p.setColor(0xFFFFFFFF);
-        cv.drawPath(heart, p);
         p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        p.setTextSize(170);
+        cv.drawText("👍", w / 2f, 255, p);
         p.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
         p.setTextSize(62);
-        cv.drawText("¿Estás bien?", cx, 395, p);
+        cv.drawText("¿Estás bien?", w / 2f, 395, p);
         return b;
     }
 }
