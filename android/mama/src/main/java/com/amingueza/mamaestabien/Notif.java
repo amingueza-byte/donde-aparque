@@ -100,17 +100,13 @@ final class Notif {
             Notification n = new Notification.Builder(c, CH_OK)
                     .setSmallIcon(R.drawable.ic_notif)
                     .setContentTitle("Mamá está bien")
-                    .setContentText("Respondió a las " + hora(when) + ". Le hemos dicho que te alegras 😊👍")
+                    .setContentText("Respondió a las " + hora(when) + ". En unos segundos le diremos que te alegras 😊👍")
                     .setColor(0xFF1E7A45)
                     .setContentIntent(openMain(c))
                     .setAutoCancel(true)
                     .build();
             c.getSystemService(NotificationManager.class).notify(ID_OK, n);
-            final Context app = c.getApplicationContext();
-            new Thread(() -> {
-                Push.send(f.peerEndpoint(), "ack:" + f.myName());
-                Ntfy.sendAck(f.ackTopic(), f.myName());
-            }).start();
+            Sched.autoAck(c, when);      // se envía a los 10 segundos
             return;
         }
         Intent ack = new Intent(c, AlarmReceiver.class).setAction(Sched.ACTION_ACK).putExtra(Sched.EXTRA_SLOT, when);

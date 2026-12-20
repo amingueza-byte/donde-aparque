@@ -54,6 +54,11 @@ final class Sched {
     /** Insiste si no responde: a los 2, 15 y 30 minutos del aviso. */
     static final long[] REASK_AT = {2 * Cfg.MIN, 15 * Cfg.MIN, 30 * Cfg.MIN};
 
+    /** Mi móvil: «se alegra» automático, 10 segundos después de recibir el «Estoy bien». */
+    static void autoAck(Context c, long okTime) {
+        setExact(c, System.currentTimeMillis() + 10_000L, pi(c, ACTION_ACK, 6, okTime, 0));
+    }
+
     static void reask(Context c, long slot, int attempt) {
         long at = slot + REASK_AT[Math.min(attempt, REASK_AT.length) - 1];
         if (at <= System.currentTimeMillis()) at = System.currentTimeMillis() + 2 * Cfg.MIN;
