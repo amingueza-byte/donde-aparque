@@ -22,10 +22,11 @@ final class OkSender {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.cancel(Notif.ID_ASK);
         new Thread(() -> {
-            boolean ok = f.topic() != null && Ntfy.sendOk(f.topic());
+            boolean ok = f.topic() != null && Ntfy.sendOk(f.topic(), f.ackTopic(), f.myName());
             if (ok) {
                 f.setPending(0);
                 f.setLastSent(now);
+                Sched.ackChecks(c, 0);
             } else {
                 retryLater(c);
             }

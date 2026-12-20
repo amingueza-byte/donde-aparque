@@ -20,6 +20,35 @@ public class AlarmReceiver extends BroadcastReceiver {
             return;
         }
 
+        if (Sched.ACTION_ACKCHECK.equals(a)) {
+            int step = intent.getIntExtra(Sched.EXTRA_TRY, 0);
+            PendingResult pr = goAsync();
+            new Thread(() -> {
+                try {
+                    if (!Sync.pullAck(c)) Sched.ackChecks(c, step + 1);
+                } finally {
+                    pr.finish();
+                }
+            }).start();
+            return;
+        }
+
+        if (Sched.ACTION_ACK.equals(a)) {
+            // Mi móvil: botón «Me alegro» de la notificación
+            long okTime = intent.getLongExtra(Sched.EXTRA_SLOT, 0);
+            PendingResult pr = goAsync();
+            new Thread(() -> {
+                try {
+                    boolean sent = Ntfy.sendAck(f.ackTopic(), f.myName());
+                    if (sent) f.setAckedOk(Math.max(okTime, f.lastOk()));
+                    Notif.ackSent(c, sent);
+                } finally {
+                    pr.finish();
+                }
+            }).start();
+            return;
+        }
+
         if (Sched.ACTION_ASK.equals(a)) {
             int attempt = intent.getIntExtra(Sched.EXTRA_TRY, 0);
             if (attempt == 0) Sched.plan(c);                  // deja programado el siguiente aviso

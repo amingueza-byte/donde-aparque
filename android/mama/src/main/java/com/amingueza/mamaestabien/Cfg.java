@@ -51,6 +51,16 @@ final class Cfg {
     String topic() { return code() == null ? null : "mamaok" + code(); }
     /** Canal aparte para la configuración (así no sale en la app ntfy). */
     String cfgTopic() { return code() == null ? null : "mamaok" + code() + "cfg"; }
+    String ackTopic() { return code() == null ? null : "mamaok" + code() + "ack"; }
+    /** Nombre de quien recibe los avisos (sale en «… se alegra de que estés bien»). */
+    String myName() { return p.getString("myName", "Andrés"); }
+    void setMyName(String n) { p.edit().putString("myName", n).apply(); }
+    /** Mi móvil: último «Estoy bien» al que ya he respondido. */
+    long ackedOk() { return p.getLong("ackedOk", 0); }
+    void setAckedOk(long t) { p.edit().putLong("ackedOk", t).apply(); }
+    /** Móvil de mamá: último «se alegra» ya mostrado. */
+    long lastAck() { return p.getLong("lastAck", 0); }
+    void setLastAck(long t) { p.edit().putLong("lastAck", t).apply(); }
     long cfgTime() { return p.getLong("cfgTime", 0); }
     void setCfgTime(long t) { p.edit().putLong("cfgTime", t).apply(); }
     long cfgSent() { return p.getLong("cfgSent", 0); }

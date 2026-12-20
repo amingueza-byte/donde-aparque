@@ -11,6 +11,9 @@ final class Sched {
     static final String ACTION_ASK = "com.amingueza.mamaestabien.ASK";
     static final String ACTION_CHECK = "com.amingueza.mamaestabien.CHECK";
     static final String ACTION_OK = "com.amingueza.mamaestabien.OK";
+    static final String ACTION_ACKCHECK = "com.amingueza.mamaestabien.ACKCHECK";
+    static final String ACTION_ACK = "com.amingueza.mamaestabien.ACK";
+    static final long[] ACK_DELAYS = {60_000L, 60_000L, 120_000L, 180_000L, 300_000L, 480_000L};
     static final String EXTRA_SLOT = "slot";
     static final String EXTRA_TRY = "try";
     static final long CHECK_EVERY = 10 * Cfg.MIN;
@@ -39,6 +42,12 @@ final class Sched {
             }
             setExact(c, t, pi(c, ACTION_CHECK, 3, s, 0));
         }
+    }
+
+    /** Móvil de mamá: tras pulsar «Estoy bien», mira varias veces si han respondido «me alegro». */
+    static void ackChecks(Context c, int step) {
+        if (step >= ACK_DELAYS.length) return;
+        setExact(c, System.currentTimeMillis() + ACK_DELAYS[step], pi(c, ACTION_ACKCHECK, 4, 0, step));
     }
 
     static void reask(Context c, long slot, int attempt) {

@@ -87,15 +87,49 @@ final class Notif {
         if (when <= f.notifiedOk()) return;      // ya avisado
         f.setNotifiedOk(when);
         channels(c);
+        Intent ack = new Intent(c, AlarmReceiver.class).setAction(Sched.ACTION_ACK).putExtra(Sched.EXTRA_SLOT, when);
+        PendingIntent ackPi = PendingIntent.getBroadcast(c, 25, ack, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CH_OK)
                 .setSmallIcon(R.drawable.ic_notif)
                 .setContentTitle("Mamá está bien")
-                .setContentText("Respondió a las " + hora(when))
+                .setContentText("Respondió a las " + hora(when) + ". Pulsa «Me alegro» para decírselo.")
                 .setColor(0xFF1E7A45)
                 .setContentIntent(openMain(c))
+                .addAction(new Notification.Action.Builder(null, "Me alegro 😊👍", ackPi).build())
                 .setAutoCancel(true)
                 .build();
         c.getSystemService(NotificationManager.class).notify(ID_OK, n);
+    }
+
+    /** Mi móvil: confirmación de que la respuesta ha salido. */
+    static void ackSent(Context c, boolean ok) {
+        channels(c);
+        Notification n = new Notification.Builder(c, CH_OK)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle(ok ? "Respuesta enviada a mamá ✓" : "No se pudo enviar la respuesta")
+                .setContentText(ok ? "Le llegará «" + new Cfg(c).myName() + " se alegra de que estés bien 😊👍»." : "Comprueba que tienes internet e inténtalo desde la app.")
+                .setColor(0xFF1E7A45)
+                .setContentIntent(openMain(c))
+                .setTimeoutAfter(ok ? 8_000L : 0L)
+                .setAutoCancel(true)
+                .build();
+        c.getSystemService(NotificationManager.class).notify(ID_OK, n);
+    }
+
+    /** Móvil de mamá (y su reloj): «Andrés se alegra de que estés bien 😊👍». */
+    static void ackReceived(Context c, String name) {
+        channels(c);
+        String text = name + " se alegra de que estés bien 😊👍";
+        Notification n = new Notification.Builder(c, CH_ASK)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle(text)
+                .setContentText("Gracias por avisar.")
+                .setColor(0xFFE8618C)
+                .setContentIntent(openMain(c))
+                .setLocalOnly(false)
+                .setAutoCancel(true)
+                .build();
+        c.getSystemService(NotificationManager.class).notify(ID_INFO + 10, n);
     }
 
     static void noInternet(Context c, long slot) {

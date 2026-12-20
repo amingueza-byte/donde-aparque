@@ -66,9 +66,28 @@ public class MainActivity extends Activity {
         setContentView(sv);
     }
 
+    private final android.os.Handler ackPoll = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable ackTick = new Runnable() {
+        @Override public void run() {
+            if (Cfg.MAMA.equals(f.mode())) {
+                new Thread(() -> { if (Sync.pullAck(MainActivity.this)) runOnUiThread(MainActivity.this::render); }).start();
+            }
+            ackPoll.postDelayed(this, 20_000L);
+        }
+    };
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        ackPoll.removeCallbacks(ackTick);
+        if (Cfg.YO.equals(f.mode())) new Thread(() -> Sync.publishIfNeeded(this, false)).start();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        ackPoll.removeCallbacks(ackTick);
+        ackPoll.post(ackTick);
         Sched.plan(this);
         render();
         // Al abrir la app: el móvil de mamá mira si hay horas nuevas; el mío las vuelve a publicar si hace falta
@@ -194,6 +213,28 @@ public class MainActivity extends Activity {
             bg = R.color.lav; fg = R.color.lavInk;
         }
         LinearLayout st = statusCard(title, sub, bg, fg);
+        if (ok > 0 && DateUtils.isToday(ok) && f.ackedOk() < ok) {
+            Button ackB = Ui.button(this, "Me alegro 😊👍", getColor(R.color.green), 0xFFFFFFFF, 18, 16, 0);
+            ackB.setOnClickListener(v -> {
+                ackB.setEnabled(false);
+                new Thread(() -> {
+                    boolean sent = Ntfy.sendAck(f.ackTopic(), f.myName());
+                    if (sent) f.setAckedOk(ok);
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, sent ? "Enviado: «" + f.myName() + " se alegra de que estés bien 😊👍»"
+                                : "No se pudo enviar. ¿Tienes internet?", Toast.LENGTH_LONG).show();
+                        render();
+                    });
+                }).start();
+            });
+            LinearLayout.LayoutParams al = match(dp(52));
+            al.topMargin = dp(14);
+            st.addView(ackB, al);
+        } else if (ok > 0 && DateUtils.isToday(ok) && f.ackedOk() >= ok) {
+            TextView done = Ui.text(this, "✓ Le has dicho que te alegras", 14, getColor(fg), true);
+            done.setPadding(0, dp(10), 0, 0);
+            st.addView(done);
+        }
         if (f.code() != null) {
             Button check = Ui.button(this, "Comprobar ahora", getColor(R.color.btn), ink, 18, 15, line);
             check.setOnClickListener(v -> checkNow());
@@ -220,6 +261,27 @@ public class MainActivity extends Activity {
         c.addView(share, lp);
 
         // Margen y teléfono
+        LinearLayout nm = card("Tu nombre");
+        nm.addView(label("Sale en el mensaje que recibe mamá: «… se alegra de que estés bien 😊👍»."));
+        EditText name = new EditText(this);
+        name.setText(f.myName());
+        name.setSingleLine(true);
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        name.setTextColor(ink);
+        name.setBackground(Ui.round(this, getColor(R.color.btn), 16));
+        name.setPadding(dp(16), 0, dp(16), 0);
+        name.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int d) { }
+            @Override public void afterTextChanged(Editable s) {
+                f.setMyName(s.toString().trim());
+                f.setCfgSent(0);   // se volverá a enviar al móvil de mamá
+            }
+        });
+        LinearLayout.LayoutParams nml = match(dp(52));
+        nml.topMargin = dp(10);
+        nm.addView(name, nml);
+
         LinearLayout m = card("Si no responde");
         Button margin = Ui.button(this, "Avisarme a los " + marginText(f.margin()), getColor(R.color.btn), ink, 18, 15, line);
         margin.setOnClickListener(v -> {
@@ -385,6 +447,19 @@ public class MainActivity extends Activity {
         stT.setGravity(Gravity.CENTER);
         stT.setPadding(0, dp(18), 0, 0);
         root.addView(stT, match());
+        long ackT = f.lastAck();
+        if (ackT > 0 && DateUtils.isToday(ackT)) {
+            LinearLayout ac = new LinearLayout(this);
+            ac.setGravity(Gravity.CENTER);
+            ac.setBackground(Ui.round(this, getColor(R.color.lav), 24));
+            ac.setPadding(dp(16), dp(16), dp(16), dp(16));
+            TextView at = Ui.text(this, f.myName() + " se alegra de que estés bien 😊👍", 19, getColor(R.color.lavInk), true);
+            at.setGravity(Gravity.CENTER);
+            ac.addView(at);
+            LinearLayout.LayoutParams acl = match();
+            acl.topMargin = dp(18);
+            root.addView(ac, acl);
+        }
         long last = f.lastPress();
         if (last > 0 && DateUtils.isToday(last)) {
             TextView l = Ui.text(this, (f.pending() > 0 ? "Avisado hoy a las " + Notif.hora(last) + " (se enviará al tener internet)"

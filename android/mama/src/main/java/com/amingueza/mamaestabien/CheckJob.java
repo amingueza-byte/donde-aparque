@@ -28,7 +28,7 @@ public class CheckJob extends JobService {
         Cfg f = new Cfg(this);
         if (f.mode() == null || f.topic() == null) return false;
         if (Cfg.MAMA.equals(f.mode())) {
-            new Thread(() -> { Sync.pull(this); jobFinished(params, false); }).start();
+            new Thread(() -> { Sync.pull(this); Sync.pullAck(this); jobFinished(params, false); }).start();
             return true;
         }
         new Thread(() -> {
