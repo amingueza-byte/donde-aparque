@@ -74,6 +74,8 @@ final class Cfg {
     // ---- estado de mi móvil ----
     long lastOk() { return p.getLong("lastOk", 0); }
     void setLastOk(long t) { if (t > lastOk()) p.edit().putLong("lastOk", t).apply(); }
+    long notifiedOk() { return p.getLong("notifiedOk", 0); }
+    void setNotifiedOk(long t) { p.edit().putLong("notifiedOk", t).apply(); }
     long resolved() { return p.getLong("resolved", 0); }
     void setResolved(long slot) { p.edit().putLong("resolved", slot).apply(); }
     long alerted() { return p.getLong("alerted", 0); }

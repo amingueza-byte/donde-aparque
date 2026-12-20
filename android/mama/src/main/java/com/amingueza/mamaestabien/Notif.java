@@ -83,6 +83,9 @@ final class Notif {
 
     /** Mi móvil: aviso tranquilo de que mamá ha respondido. */
     static void okReceived(Context c, long when) {
+        Cfg f = new Cfg(c);
+        if (when <= f.notifiedOk()) return;      // ya avisado
+        f.setNotifiedOk(when);
         channels(c);
         Notification n = new Notification.Builder(c, CH_OK)
                 .setSmallIcon(R.drawable.ic_notif)

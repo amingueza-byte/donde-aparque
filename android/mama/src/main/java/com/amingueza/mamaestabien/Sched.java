@@ -17,6 +17,7 @@ final class Sched {
     static final long REASK_EVERY = 15 * Cfg.MIN;
 
     static void plan(Context c) {
+        CheckJob.schedule(c);
         Cfg f = new Cfg(c);
         AlarmManager am = c.getSystemService(AlarmManager.class);
         am.cancel(pi(c, ACTION_ASK, 1, 0, 0));

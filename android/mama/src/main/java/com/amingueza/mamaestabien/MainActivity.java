@@ -233,6 +233,25 @@ public class MainActivity extends Activity {
 
         Button test = Ui.button(this, "Probar la alarma", getColor(R.color.btn), ink, 18, 15, line);
         test.setOnClickListener(v -> AlertService.start(this, 0));
+
+        // Aviso al instante (opcional) con la app gratuita ntfy
+        LinearLayout inst = card("¿Quieres enterarte al instante?");
+        inst.addView(label("Cuando mamá pulsa «Estoy bien» fuera de las horas de aviso, esta app te lo dice en unos 15 minutos. "
+                + "Si lo quieres al momento, instala la app gratuita «ntfy» desde Play Store, pulsa «+» y suscríbete a este canal:"));
+        TextView topic = Ui.text(this, f.topic(), 17, ink, true);
+        topic.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        topic.setTextIsSelectable(true);
+        topic.setPadding(0, dp(8), 0, dp(4));
+        inst.addView(topic);
+        Button copy = Ui.button(this, "Copiar el nombre del canal", getColor(R.color.btn), ink, 18, 15, line);
+        copy.setOnClickListener(v -> {
+            ClipboardManager cm = getSystemService(ClipboardManager.class);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("canal", f.topic()));
+            Toast.makeText(this, "Copiado. Pégalo en la app ntfy.", Toast.LENGTH_LONG).show();
+        });
+        LinearLayout.LayoutParams cpl = match(dp(48));
+        cpl.topMargin = dp(8);
+        inst.addView(copy, cpl);
         LinearLayout.LayoutParams tlp = match(dp(52));
         tlp.topMargin = dp(10);
         m.addView(test, tlp);

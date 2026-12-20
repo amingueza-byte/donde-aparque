@@ -18,13 +18,20 @@ final class Ntfy {
     static boolean sendOk(String topic) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(BASE + topic).openConnection();
+            c = (HttpURLConnection) new URL(BASE).openConnection();
             c.setRequestMethod("POST");
             c.setConnectTimeout(10_000);
             c.setReadTimeout(10_000);
             c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            String hora = new java.text.SimpleDateFormat("HH:mm", new java.util.Locale("es", "ES")).format(new java.util.Date());
+            JSONObject body = new JSONObject()
+                    .put("topic", topic)
+                    .put("title", "Mamá está bien")
+                    .put("message", "ok · Ha pulsado «Estoy bien» a las " + hora)
+                    .put("tags", new org.json.JSONArray().put("heart"));
             try (OutputStream o = c.getOutputStream()) {
-                o.write("ok".getBytes(StandardCharsets.UTF_8));
+                o.write(body.toString().getBytes(StandardCharsets.UTF_8));
             }
             int code = c.getResponseCode();
             return code >= 200 && code < 300;
