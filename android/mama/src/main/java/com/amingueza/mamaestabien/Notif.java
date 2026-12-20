@@ -94,6 +94,25 @@ final class Notif {
         if (when <= f.notifiedOk()) return;      // ya avisado
         f.setNotifiedOk(when);
         channels(c);
+        if (f.autoAck() && f.ackedOk() < when) {
+            // Respuesta automática: «Andrés se alegra de que estés bien 😊👍»
+            f.setAckedOk(when);
+            Notification n = new Notification.Builder(c, CH_OK)
+                    .setSmallIcon(R.drawable.ic_notif)
+                    .setContentTitle("Mamá está bien")
+                    .setContentText("Respondió a las " + hora(when) + ". Le hemos dicho que te alegras 😊👍")
+                    .setColor(0xFF1E7A45)
+                    .setContentIntent(openMain(c))
+                    .setAutoCancel(true)
+                    .build();
+            c.getSystemService(NotificationManager.class).notify(ID_OK, n);
+            final Context app = c.getApplicationContext();
+            new Thread(() -> {
+                Push.send(f.peerEndpoint(), "ack:" + f.myName());
+                Ntfy.sendAck(f.ackTopic(), f.myName());
+            }).start();
+            return;
+        }
         Intent ack = new Intent(c, AlarmReceiver.class).setAction(Sched.ACTION_ACK).putExtra(Sched.EXTRA_SLOT, when);
         PendingIntent ackPi = PendingIntent.getBroadcast(c, 25, ack, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CH_OK)

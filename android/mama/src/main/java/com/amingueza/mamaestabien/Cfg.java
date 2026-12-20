@@ -55,6 +55,9 @@ final class Cfg {
     /** Nombre de quien recibe los avisos (sale en «… se alegra de que estés bien»). */
     String myName() { return p.getString("myName", "Andrés"); }
     void setMyName(String n) { p.edit().putString("myName", n).apply(); }
+    /** Mi móvil: responder «se alegra» automáticamente al recibir un «Estoy bien». */
+    boolean autoAck() { return p.getBoolean("autoAck", true); }
+    void setAutoAck(boolean on) { p.edit().putBoolean("autoAck", on).apply(); }
     /** Mi móvil: último «Estoy bien» al que ya he respondido. */
     long ackedOk() { return p.getLong("ackedOk", 0); }
     void setAckedOk(long t) { p.edit().putLong("ackedOk", t).apply(); }

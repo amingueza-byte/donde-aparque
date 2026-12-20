@@ -284,6 +284,15 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams nml = match(dp(52));
         nml.topMargin = dp(10);
         nm.addView(name, nml);
+        android.widget.Switch auto = new android.widget.Switch(this);
+        auto.setText("Responder automáticamente «se alegra de que estés bien»");
+        auto.setTextColor(ink);
+        auto.setTextSize(15);
+        auto.setChecked(f.autoAck());
+        auto.setOnCheckedChangeListener((b, on) -> f.setAutoAck(on));
+        LinearLayout.LayoutParams swl = match();
+        swl.topMargin = dp(12);
+        nm.addView(auto, swl);
 
         LinearLayout m = card("Si no responde");
         Button margin = Ui.button(this, "Avisarme a los " + marginText(f.margin()), getColor(R.color.btn), ink, 18, 15, line);
