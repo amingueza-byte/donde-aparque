@@ -70,7 +70,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                         }
                     }, 6_000L);
                 }
-                if (attempt < 2) Sched.reask(c, slot, attempt + 1);   // insiste a los 15 y 30 min
+                if (attempt < Sched.REASK_AT.length) Sched.reask(c, slot, attempt + 1);   // insiste a los 2, 15 y 30 min
             }
             return;
         }

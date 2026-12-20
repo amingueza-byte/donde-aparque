@@ -50,8 +50,13 @@ final class Sched {
         setExact(c, System.currentTimeMillis() + ACK_DELAYS[step], pi(c, ACTION_ACKCHECK, 4, 0, step));
     }
 
+    /** Insiste si no responde: a los 2, 15 y 30 minutos del aviso. */
+    static final long[] REASK_AT = {2 * Cfg.MIN, 15 * Cfg.MIN, 30 * Cfg.MIN};
+
     static void reask(Context c, long slot, int attempt) {
-        setExact(c, System.currentTimeMillis() + REASK_EVERY, pi(c, ACTION_ASK, 2, slot, attempt));
+        long at = slot + REASK_AT[Math.min(attempt, REASK_AT.length) - 1];
+        if (at <= System.currentTimeMillis()) at = System.currentTimeMillis() + 2 * Cfg.MIN;
+        setExact(c, at, pi(c, ACTION_ASK, 2, slot, attempt));
     }
 
     static void cancelReask(Context c) {
