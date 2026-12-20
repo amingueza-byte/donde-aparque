@@ -61,14 +61,19 @@ final class Notif {
         Notification.Action okAction = new Notification.Action.Builder(null, "Estoy bien", okPi).build();
         // Sin «ongoing»: así la notificación pasa también al reloj (Galaxy Watch / Wear OS),
         // vibra en la muñeca y muestra el botón «Estoy bien» para pulsarlo desde el reloj.
-        Notification n = new Notification.Builder(c, CH_ASK)
+        // Con «Mostrar sobre otras apps», la pantalla completa la abre la app unos segundos después.
+        // Así el móvil sigue con la pantalla apagada mientras se envía la notificación al reloj
+        // (Samsung no pasa notificaciones al reloj si el móvil se está usando).
+        boolean delayedScreen = android.provider.Settings.canDrawOverlays(c);
+        Notification.Builder nb = new Notification.Builder(c, CH_ASK);
+        if (!delayedScreen) nb.setFullScreenIntent(fullPi, true);
+        Notification n = nb
                 .setSmallIcon(R.drawable.ic_notif)
                 .setContentTitle("¿Estás bien?")
                 .setContentText("Pulsa «Estoy bien» para que sepan que todo va bien.")
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setColor(0xFFE8618C)
-                .setFullScreenIntent(fullPi, true)
                 .setContentIntent(fullPi)
                 .addAction(okAction)
                 .extend(new Notification.WearableExtender().addAction(okAction))

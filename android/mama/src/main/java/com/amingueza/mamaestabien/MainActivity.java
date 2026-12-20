@@ -798,8 +798,13 @@ public class MainActivity extends Activity {
 
         Button test = Ui.button(this, "Probar el aviso", getColor(R.color.btn), ink, 18, 15, line);
         test.setOnClickListener(v -> {
-            Notif.ask(this, System.currentTimeMillis());
-            startActivity(new Intent(this, AskActivity.class));
+            Toast.makeText(this, "Bloquea el móvil: en unos segundos vibrará el reloj y luego saldrá el aviso en la pantalla.", Toast.LENGTH_LONG).show();
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                Notif.ask(this, System.currentTimeMillis());
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    try { startActivity(new Intent(this, AskActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
+                }, 6_000L);
+            }, 8_000L);
         });
         LinearLayout.LayoutParams tlp = match(dp(52));
         tlp.topMargin = dp(12);

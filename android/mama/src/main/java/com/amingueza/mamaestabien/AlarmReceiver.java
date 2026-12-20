@@ -57,9 +57,18 @@ public class AlarmReceiver extends BroadcastReceiver {
                 Notif.ask(c, slot);
                 // Con «Mostrar sobre otras apps», la pantalla sale aunque esté usando el móvil
                 if (android.provider.Settings.canDrawOverlays(c)) {
-                    try {
-                        c.startActivity(new Intent(c, AskActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    } catch (Exception ignored) { }
+                    // Espera 6 s antes de encender la pantalla: da tiempo a que la notificación llegue al reloj
+                    PendingResult pr = goAsync();
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                        try {
+                            if (!new Cfg(c).answered(slot)) {
+                                c.startActivity(new Intent(c, AskActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            }
+                        } catch (Exception ignored) {
+                        } finally {
+                            pr.finish();
+                        }
+                    }, 6_000L);
                 }
                 if (attempt < 2) Sched.reask(c, slot, attempt + 1);   // insiste a los 15 y 30 min
             }
