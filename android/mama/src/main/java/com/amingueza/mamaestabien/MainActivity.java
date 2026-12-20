@@ -530,8 +530,9 @@ public class MainActivity extends Activity {
         iv.setImageTintList(android.content.res.ColorStateList.valueOf(getColor(fg)));
         q.addView(iv, new LinearLayout.LayoutParams(dp(26), dp(26)));
         TextView t = Ui.text(this, label, 15, getColor(fg), true);
-        t.setPadding(0, dp(6), 0, 0);
-        q.addView(t);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(6), dp(6), dp(6), 0);
+        q.addView(t, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         q.setOnClickListener(v -> r.run());
         return q;
     }
