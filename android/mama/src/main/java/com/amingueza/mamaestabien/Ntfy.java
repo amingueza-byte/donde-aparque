@@ -188,4 +188,54 @@ final class Ntfy {
             if (c != null) c.disconnect();
         }
     }
+
+    /** Publica un texto simple en un canal. */
+    static boolean publish(String topic, String text) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(BASE + topic).openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(10_000);
+            c.setReadTimeout(10_000);
+            c.setDoOutput(true);
+            try (OutputStream o = c.getOutputStream()) {
+                o.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+            return c.getResponseCode() / 100 == 2;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** Último mensaje con ese prefijo desde «sinceMs»: {texto sin prefijo, hora_ms} o null. */
+    static String[] lastWithPrefix(String topic, long sinceMs, String prefix) throws IOException {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(BASE + topic + "/json?poll=1&since=" + (sinceMs / 1000)).openConnection();
+            c.setConnectTimeout(10_000);
+            c.setReadTimeout(10_000);
+            if (c.getResponseCode() / 100 != 2) throw new IOException("HTTP " + c.getResponseCode());
+            String[] best = null;
+            long bestT = 0;
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    try {
+                        JSONObject o = new JSONObject(line.trim());
+                        String m = o.optString("message");
+                        long t = o.optLong("time") * 1000L;
+                        if ("message".equals(o.optString("event")) && m.startsWith(prefix) && t > bestT) {
+                            bestT = t;
+                            best = new String[]{m.substring(prefix.length()), String.valueOf(t)};
+                        }
+                    } catch (Exception ignored) { }
+                }
+            }
+            return best;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
 }

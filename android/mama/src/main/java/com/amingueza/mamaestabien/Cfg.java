@@ -88,7 +88,24 @@ final class Cfg {
     void setPending(long t) { p.edit().putLong("pending", t).apply(); }
     long lastSent() { return p.getLong("lastSent", 0); }
     void setLastSent(long t) { p.edit().putLong("lastSent", t).apply(); }
-    boolean answered(long slot) { return lastPress() >= slot - EARLY; }
+    /** Para un aviso pedido a mano (ad hoc) solo vale un «Estoy bien» posterior. */
+    boolean answered(long slot) { return lastPress() >= (slot == adhoc() ? slot : slot - EARLY); }
+    long adhoc() { return p.getLong("adhoc", 0); }
+    void setAdhoc(long t) { p.edit().putLong("adhoc", t).apply(); }
+    // ---- avisos al instante (UnifiedPush / ntfy) ----
+    String upToken() { return p.getString("upToken", null); }
+    void setUpToken(String t) { p.edit().putString("upToken", t).apply(); }
+    String myEndpoint() { return p.getString("myEp", null); }
+    void setMyEndpoint(String e) { p.edit().putString("myEp", e).apply(); }
+    String peerEndpoint() { return p.getString("peerEp", null); }
+    void setPeerEndpoint(String e) { p.edit().putString("peerEp", e).apply(); }
+    long epSent() { return p.getLong("epSent", 0); }
+    void setEpSent(long t) { p.edit().putLong("epSent", t).apply(); }
+    long peerEpTime() { return p.getLong("peerEpTime", 0); }
+    void setPeerEpTime(long t) { p.edit().putLong("peerEpTime", t).apply(); }
+    /** Canal donde cada móvil publica su dirección para el otro. */
+    String epTopic(boolean ofMom) { return code() == null ? null : "mamaok" + code() + (ofMom ? "epmama" : "epyo"); }
+    String askTopic() { return code() == null ? null : "mamaok" + code() + "ask"; }
 
     // ---- estado de mi móvil ----
     long lastOk() { return p.getLong("lastOk", 0); }
@@ -115,7 +132,8 @@ final class Cfg {
     /** Primer «Estoy bien» que cuenta para el aviso «slot», o 0. */
     long okFor(long slot) {
         long end = slot + margin() * MIN;
-        for (long t : okLog()) if (t >= slot - EARLY && t <= end) return t;
+        long start = slot == adhoc() ? slot : slot - EARLY;
+        for (long t : okLog()) if (t >= start && t <= end) return t;
         return 0;
     }
     /** Hora (en ms) del aviso de hoy número 1 o 2. */

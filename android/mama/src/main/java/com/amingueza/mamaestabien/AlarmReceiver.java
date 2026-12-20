@@ -39,6 +39,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             PendingResult pr = goAsync();
             new Thread(() -> {
                 try {
+                    Push.send(f.peerEndpoint(), "ack:" + f.myName());
                     boolean sent = Ntfy.sendAck(f.ackTopic(), f.myName());
                     if (sent) f.setAckedOk(Math.max(okTime, f.lastOk()));
                     Notif.ackSent(c, sent);
@@ -53,25 +54,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             int attempt = intent.getIntExtra(Sched.EXTRA_TRY, 0);
             if (attempt == 0) Sched.plan(c);                  // deja programado el siguiente aviso
             if (!Cfg.MAMA.equals(f.mode()) || slot == 0) return;
-            if (!f.answered(slot)) {
-                Notif.ask(c, slot);
-                // Con «Mostrar sobre otras apps», la pantalla sale aunque esté usando el móvil
-                if (android.provider.Settings.canDrawOverlays(c)) {
-                    // Espera 6 s antes de encender la pantalla: da tiempo a que la notificación llegue al reloj
-                    PendingResult pr = goAsync();
-                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                        try {
-                            if (!new Cfg(c).answered(slot)) {
-                                c.startActivity(new Intent(c, AskActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                            }
-                        } catch (Exception ignored) {
-                        } finally {
-                            pr.finish();
-                        }
-                    }, 6_000L);
-                }
-                if (attempt < Sched.REASK_AT.length) Sched.reask(c, slot, attempt + 1);   // insiste a los 2, 15 y 30 min
-            }
+            Asker.ask(c, slot, attempt);
             return;
         }
 
@@ -96,7 +79,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         long now = System.currentTimeMillis();
         long deadline = slot + f.margin() * Cfg.MIN;
         try {
-            long ok = Ntfy.lastOkSince(f.topic(), slot - Cfg.EARLY);
+            long ok = Ntfy.lastOkSince(f.topic(), slot == f.adhoc() ? slot : slot - Cfg.EARLY);
             if (ok > 0) {
                 f.setLastOk(ok);
                 f.setResolved(slot);

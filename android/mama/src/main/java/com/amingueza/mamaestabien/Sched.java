@@ -32,6 +32,7 @@ final class Sched {
             setClock(c, next, pi(c, ACTION_ASK, 1, next, 0));
         } else {
             long s = f.prevSlot(now);
+            if (f.adhoc() > s && f.adhoc() <= now) s = f.adhoc();      // aviso pedido a mano
             long deadline = s + f.margin() * Cfg.MIN;
             long t;
             if (s > 0 && now < deadline && f.resolved() != s) {

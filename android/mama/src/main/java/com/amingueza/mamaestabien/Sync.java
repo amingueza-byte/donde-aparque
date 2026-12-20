@@ -48,4 +48,53 @@ final class Sync {
             return false;
         }
     }
+
+    /** Publica mi dirección de avisos al instante para el otro móvil (al cambiar y cada 6 h). */
+    static void publishEndpoint(Context c, boolean force) {
+        Cfg f = new Cfg(c);
+        String ep = f.myEndpoint();
+        if (ep == null || f.mode() == null || f.code() == null) return;
+        if (!force && System.currentTimeMillis() - f.epSent() < 6 * 3600_000L) return;
+        if (Ntfy.publish(f.epTopic(Cfg.MAMA.equals(f.mode())), "ep:" + ep)) f.setEpSent(System.currentTimeMillis());
+    }
+
+    /** Lee la dirección del otro móvil. */
+    static void pullPeerEndpoint(Context c) {
+        Cfg f = new Cfg(c);
+        if (f.mode() == null || f.code() == null) return;
+        try {
+            String[] r = Ntfy.lastWithPrefix(f.epTopic(!Cfg.MAMA.equals(f.mode())),
+                    Math.max(f.peerEpTime() + 1000, System.currentTimeMillis() - 12 * 3600_000L), "ep:");
+            if (r != null) {
+                f.setPeerEndpoint(r[0].trim());
+                f.setPeerEpTime(Long.parseLong(r[1]));
+            }
+        } catch (Exception ignored) { }
+    }
+
+    /** Móvil de mamá, por si el aviso al instante no llegó: mira si le han pedido un aviso. */
+    static void pullAsk(Context c) {
+        Cfg f = new Cfg(c);
+        if (!Cfg.MAMA.equals(f.mode()) || f.askTopic() == null) return;
+        try {
+            String[] r = Ntfy.lastWithPrefix(f.askTopic(), Math.max(f.adhoc() + 1000, System.currentTimeMillis() - 3600_000L), "ask:");
+            if (r != null) UpReceiver.handle(c, f, "ask:" + r[0]);
+        } catch (Exception ignored) { }
+    }
+
+    /** Todo el mantenimiento periódico: direcciones, horas y mensajes pendientes. */
+    static void housekeeping(Context c) {
+        Cfg f = new Cfg(c);
+        if (f.mode() == null || f.code() == null) return;
+        if (Push.ntfyInstalled(c) && f.myEndpoint() == null) Push.register(c);
+        publishEndpoint(c, false);
+        pullPeerEndpoint(c);
+        if (Cfg.MAMA.equals(f.mode())) {
+            pull(c);
+            pullAsk(c);
+            pullAck(c);
+        } else {
+            publishIfNeeded(c, false);
+        }
+    }
 }

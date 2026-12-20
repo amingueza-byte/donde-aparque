@@ -92,11 +92,8 @@ public class MainActivity extends Activity {
         render();
         // Al abrir la app: el móvil de mamá mira si hay horas nuevas; el mío las vuelve a publicar si hace falta
         new Thread(() -> {
-            if (Cfg.MAMA.equals(f.mode())) {
-                if (Sync.pull(this)) runOnUiThread(this::render);
-            } else {
-                Sync.publishIfNeeded(this, false);
-            }
+            Sync.housekeeping(this);
+            runOnUiThread(this::render);
         }).start();
     }
 
@@ -223,6 +220,7 @@ public class MainActivity extends Activity {
             ackB.setOnClickListener(v -> {
                 ackB.setEnabled(false);
                 new Thread(() -> {
+                    Push.send(f.peerEndpoint(), "ack:" + f.myName());
                     boolean sent = Ntfy.sendAck(f.ackTopic(), f.myName());
                     if (sent) f.setAckedOk(ok);
                     runOnUiThread(() -> {
@@ -324,24 +322,7 @@ public class MainActivity extends Activity {
         Button test = Ui.button(this, "Probar la alarma", getColor(R.color.btn), ink, 18, 15, line);
         test.setOnClickListener(v -> AlertService.start(this, 0));
 
-        // Aviso al instante (opcional) con la app gratuita ntfy
-        LinearLayout inst = card("¿Quieres enterarte al instante?");
-        inst.addView(label("Cuando mamá pulsa «Estoy bien» fuera de las horas de aviso, esta app te lo dice en unos 15 minutos. "
-                + "Si lo quieres al momento, instala la app gratuita «ntfy» desde Play Store, pulsa «+» y suscríbete a este canal:"));
-        TextView topic = Ui.text(this, f.topic(), 17, ink, true);
-        topic.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        topic.setTextIsSelectable(true);
-        topic.setPadding(0, dp(8), 0, dp(4));
-        inst.addView(topic);
-        Button copy = Ui.button(this, "Copiar el nombre del canal", getColor(R.color.btn), ink, 18, 15, line);
-        copy.setOnClickListener(v -> {
-            ClipboardManager cm = getSystemService(ClipboardManager.class);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("canal", f.topic()));
-            Toast.makeText(this, "Copiado. Pégalo en la app ntfy.", Toast.LENGTH_LONG).show();
-        });
-        LinearLayout.LayoutParams cpl = match(dp(48));
-        cpl.topMargin = dp(8);
-        inst.addView(copy, cpl);
+        instantCard();
         LinearLayout.LayoutParams tlp = match(dp(52));
         tlp.topMargin = dp(10);
         m.addView(test, tlp);
@@ -366,6 +347,61 @@ public class MainActivity extends Activity {
             final String m = msg;
             runOnUiThread(() -> {
                 Toast.makeText(this, m, Toast.LENGTH_LONG).show();
+                render();
+            });
+        }).start();
+    }
+
+    // ---------- Avisos al instante (ntfy) ----------
+
+    private void instantCard() {
+        boolean mom = Cfg.MAMA.equals(f.mode());
+        LinearLayout c = card("Avisos al instante");
+        if (!Push.ntfyInstalled(this)) {
+            c.addView(label("Instala la app gratuita «ntfy» desde Play Store. No hace falta configurarla: esta app la usa por dentro para que los avisos lleguen en segundos. Hay que instalarla en los dos móviles."));
+            Button get = Ui.button(this, "Instalar ntfy", getColor(R.color.sky1), getColor(R.color.skyInk), 18, 15, 0);
+            get.setOnClickListener(v -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + Push.NTFY))); }
+                catch (Exception e) { open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + Push.NTFY))); }
+            });
+            LinearLayout.LayoutParams gl = match(dp(52));
+            gl.topMargin = dp(10);
+            c.addView(get, gl);
+            return;
+        }
+        if (f.myEndpoint() == null) {
+            c.addView(label("ntfy está instalada. Pulsa para activar los avisos al instante en este móvil."));
+            Button on = Ui.button(this, "Activar", getColor(R.color.sky1), getColor(R.color.skyInk), 18, 15, 0);
+            on.setOnClickListener(v -> {
+                Push.register(this);
+                Toast.makeText(this, "Activando…", Toast.LENGTH_SHORT).show();
+                col.postDelayed(this::render, 3000);
+            });
+            LinearLayout.LayoutParams ol = match(dp(52));
+            ol.topMargin = dp(10);
+            c.addView(on, ol);
+        } else {
+            TextView ok = Ui.text(this, "✓ Este móvil recibe avisos al instante", 15, getColor(R.color.green), true);
+            ok.setPadding(0, dp(6), 0, 0);
+            c.addView(ok);
+        }
+        c.addView(label(f.peerEndpoint() != null
+                ? "✓ Conectado con " + (mom ? "el móvil de " + f.myName() : "el móvil de mamá")
+                : "Esperando al otro móvil: tiene que tener ntfy instalada y abrir esta app una vez."));
+    }
+
+    private void askNow() {
+        long t = System.currentTimeMillis();
+        f.setAdhoc(t);
+        Sched.plan(this);
+        Toast.makeText(this, "Preguntando a mamá…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            boolean fast = Push.send(f.peerEndpoint(), "ask:" + t);
+            boolean slow = Ntfy.publish(f.askTopic(), "ask:" + t);
+            runOnUiThread(() -> {
+                Toast.makeText(this, fast ? "Aviso enviado: le llegará al momento."
+                        : slow ? "Aviso enviado: le llegará en unos minutos (instala ntfy en los dos móviles para que sea al instante)."
+                        : "No se pudo enviar. ¿Tienes internet?", Toast.LENGTH_LONG).show();
                 render();
             });
         }).start();
@@ -444,6 +480,7 @@ public class MainActivity extends Activity {
                 ackB.setOnClickListener(v -> {
                     ackB.setEnabled(false);
                     new Thread(() -> {
+                        Push.send(f.peerEndpoint(), "ack:" + f.myName());
                         boolean sent = Ntfy.sendAck(f.ackTopic(), f.myName());
                         if (sent) f.setAckedOk(ok);
                         runOnUiThread(() -> {
@@ -482,6 +519,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams al = match();
         al.topMargin = dp(14);
         col.addView(acts, al);
+        Button askB = Ui.button(this, "Preguntar a mamá ahora", getColor(R.color.peach), getColor(R.color.peachInk), 20, 16, 0);
+        askB.setOnClickListener(v -> confirm("¿Enviar ahora a mamá el aviso «¿Estás bien?»?", "Enviar", this::askNow));
+        LinearLayout.LayoutParams abl = match(dp(56));
+        abl.topMargin = dp(10);
+        col.addView(askB, abl);
 
         // Hoy
         TextView sec = Ui.text(this, "HOY", 13, mute, true);
@@ -507,6 +549,16 @@ public class MainActivity extends Activity {
             else if (now < end) { st = "Esperando respuesta"; kind = 1; }
             else { st = "Sin respuesta"; kind = 2; }
             timelineRow(tl, "Aviso de las " + Notif.hora(s), st, kind, w == 2);
+        }
+        long ad = f.adhoc();
+        if (ad > 0 && DateUtils.isToday(ad)) {
+            long okA = f.okFor(ad);
+            String st;
+            int kind;
+            if (okA > 0) { used.add(okA); st = "Respondió a las " + Notif.hora(okA); kind = 0; }
+            else if (now < ad + f.margin() * Cfg.MIN) { st = "Esperando respuesta"; kind = 1; }
+            else { st = "Sin respuesta"; kind = 2; }
+            timelineRow(tl, "Le preguntaste a las " + Notif.hora(ad), st, kind, true);
         }
         for (long t : f.okLog()) {
             if (DateUtils.isToday(t) && !used.contains(t)) timelineRow(tl, "«Estoy bien» por su cuenta", "A las " + Notif.hora(t), 0, true);
@@ -776,6 +828,8 @@ public class MainActivity extends Activity {
             rlp.topMargin = dp(10);
             c.addView(row, rlp);
         }
+
+        instantCard();
 
         LinearLayout hc = card("Botón rojo «Necesito ayuda»");
         hc.addView(label("Teléfono al que llamará el botón rojo:"));

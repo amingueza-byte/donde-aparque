@@ -28,11 +28,11 @@ public class CheckJob extends JobService {
         Cfg f = new Cfg(this);
         if (f.mode() == null || f.topic() == null) return false;
         if (Cfg.MAMA.equals(f.mode())) {
-            new Thread(() -> { Sync.pull(this); Sync.pullAck(this); jobFinished(params, false); }).start();
+            new Thread(() -> { Sync.housekeeping(this); jobFinished(params, false); }).start();
             return true;
         }
         new Thread(() -> {
-            Sync.publishIfNeeded(this, false);
+            Sync.housekeeping(this);
             try {
                 long since = Math.max(f.notifiedOk() + 1000, System.currentTimeMillis() - 24 * 3600_000L);
                 long ok = Ntfy.lastOkSince(f.topic(), since);

@@ -22,6 +22,7 @@ final class OkSender {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.cancel(Notif.ID_ASK);
         new Thread(() -> {
+            Push.send(f.peerEndpoint(), "ok:" + now);            // al instante, si hay ntfy
             boolean ok = f.topic() != null && Ntfy.sendOk(f.topic(), f.ackTopic(), f.myName());
             if (ok) {
                 f.setPending(0);
