@@ -109,6 +109,10 @@ public class MainActivity extends Activity {
             simpleMom();
             return;
         }
+        if (Cfg.YO.equals(mode) && !settingsOpen) {
+            simpleMe();
+            return;
+        }
         header();
         if (mode == null) chooser();
         else if (Cfg.YO.equals(mode)) myPhone();
@@ -116,8 +120,8 @@ public class MainActivity extends Activity {
         if (mode != null) {
             timesCard();
             permsCard();
-            if (Cfg.MAMA.equals(mode) && f.code() != null) {
-                Button back = Ui.button(this, "Volver a la pantalla de mamá", getColor(R.color.sky1), getColor(R.color.skyInk), 18, 15, 0);
+            if ((Cfg.MAMA.equals(mode) && f.code() != null) || Cfg.YO.equals(mode)) {
+                Button back = Ui.button(this, Cfg.YO.equals(mode) ? "Listo" : "Volver a la pantalla de mamá", getColor(R.color.sky1), getColor(R.color.skyInk), 18, 15, 0);
                 back.setOnClickListener(v -> { settingsOpen = false; render(); });
                 LinearLayout.LayoutParams bl = match(dp(52));
                 bl.topMargin = dp(16);
@@ -167,6 +171,7 @@ public class MainActivity extends Activity {
                 R.color.sky1, R.color.skyInk, () -> {
                     f.setMode(Cfg.YO);
                     f.ensureCode();
+                    settingsOpen = true;    // la primera vez, a configurar
                     Sched.plan(this);
                     render();
                     askPermissions();
@@ -364,6 +369,207 @@ public class MainActivity extends Activity {
                 render();
             });
         }).start();
+    }
+
+    // ---------- Mi móvil: pantalla sencilla ----------
+
+    private void simpleMe() {
+        long now = System.currentTimeMillis();
+        // Cabecera
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(Ui.text(this, "Mamá está bien", 28, ink, false), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView gear = new ImageView(this);
+        gear.setImageResource(R.drawable.ic_gear);
+        gear.setBackground(Ui.ripple(this, getColor(R.color.card), 999, 0));
+        gear.setPadding(dp(11), dp(11), dp(11), dp(11));
+        gear.setContentDescription("Ajustes");
+        gear.setOnClickListener(v -> { settingsOpen = true; render(); });
+        row.addView(gear, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        col.addView(row);
+
+        // Estado
+        long ok = f.lastOk();
+        long prev = f.prevSlot(now);
+        boolean noAnswer = prev > 0 && f.alerted() == prev && f.okFor(prev) == 0 && DateUtils.isToday(prev);
+        int c1, c2, fg;
+        String title, sub;
+        if (noAnswer) {
+            c1 = 0xFFFFE3D3; c2 = 0xFFFFD0BC; fg = getColor(R.color.peachInk);
+            title = "No ha respondido";
+            sub = "Al aviso de las " + Notif.hora(prev) + ". Llámala para ver si está bien.";
+        } else if (ok > 0 && DateUtils.isToday(ok)) {
+            c1 = 0xFFDDF3E5; c2 = 0xFFC6EBD3; fg = getColor(R.color.mintInk);
+            title = "Mamá está bien";
+            sub = "Respondió hoy a las " + Notif.hora(ok);
+        } else {
+            c1 = 0xFFEFE6FF; c2 = 0xFFE2D5FA; fg = getColor(R.color.lavInk);
+            title = "Esperando el aviso";
+            sub = "Próximo aviso: " + when(f.nextSlot(now + 1000));
+        }
+        if (isNight()) { c1 = blend(c1); c2 = blend(c2); }
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{c1, c2});
+        g.setCornerRadius(dp(32));
+        hero.setBackground(g);
+        hero.setPadding(dp(22), dp(22), dp(22), dp(22));
+        LinearLayout hr = new LinearLayout(this);
+        hr.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.FrameLayout icb = new android.widget.FrameLayout(this);
+        icb.setBackground(Ui.round(this, 0xA6FFFFFF, 999));
+        if (noAnswer) {
+            TextView ex = Ui.text(this, "!", 28, 0xFFC62828, true);
+            ex.setGravity(Gravity.CENTER);
+            icb.addView(ex, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        } else {
+            ImageView h = new ImageView(this);
+            h.setImageResource(R.drawable.ic_heart);
+            icb.addView(h, new android.widget.FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
+        }
+        hr.addView(icb, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        LinearLayout ht = new LinearLayout(this);
+        ht.setOrientation(LinearLayout.VERTICAL);
+        ht.setPadding(dp(14), 0, 0, 0);
+        ht.addView(Ui.text(this, title, 25, fg, true));
+        TextView hs = Ui.text(this, sub, 15, fg, false);
+        hs.setAlpha(0.85f);
+        ht.addView(hs);
+        hr.addView(ht, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        hero.addView(hr);
+        if (!noAnswer && ok > 0 && DateUtils.isToday(ok)) {
+            if (f.ackedOk() < ok) {
+                Button ackB = Ui.button(this, "Me alegro 😊👍", 0xFF1E7A45, 0xFFFFFFFF, 18, 17, 0);
+                ackB.setOnClickListener(v -> {
+                    ackB.setEnabled(false);
+                    new Thread(() -> {
+                        boolean sent = Ntfy.sendAck(f.ackTopic(), f.myName());
+                        if (sent) f.setAckedOk(ok);
+                        runOnUiThread(() -> {
+                            Toast.makeText(this, sent ? "Enviado: «" + f.myName() + " se alegra de que estés bien 😊👍»"
+                                    : "No se pudo enviar. ¿Tienes internet?", Toast.LENGTH_LONG).show();
+                            render();
+                        });
+                    }).start();
+                });
+                LinearLayout.LayoutParams al = match(dp(56));
+                al.topMargin = dp(18);
+                hero.addView(ackB, al);
+            } else {
+                TextView done = Ui.text(this, "✓ Le has dicho que te alegras", 15, fg, true);
+                done.setPadding(0, dp(14), 0, 0);
+                hero.addView(done);
+            }
+        }
+        LinearLayout.LayoutParams hl = match();
+        hl.topMargin = dp(20);
+        col.addView(hero, hl);
+
+        // Acciones rápidas
+        LinearLayout acts = new LinearLayout(this);
+        acts.addView(quick("Llamar a mamá", R.drawable.ic_phone, R.color.sky1, R.color.skyInk, () -> {
+            String num = f.phone().replaceAll("[^0-9+]", "");
+            if (num.isEmpty()) {
+                Toast.makeText(this, "Pon el teléfono de mamá en los ajustes.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + num))); } catch (Exception ignored) { }
+        }), new LinearLayout.LayoutParams(0, dp(92), 1f));
+        LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(0, dp(92), 1f);
+        ql.leftMargin = dp(10);
+        acts.addView(quick("Comprobar ahora", R.drawable.ic_refresh, R.color.lav, R.color.lavInk, this::checkNow), ql);
+        LinearLayout.LayoutParams al = match();
+        al.topMargin = dp(14);
+        col.addView(acts, al);
+
+        // Hoy
+        TextView sec = Ui.text(this, "HOY", 13, mute, true);
+        sec.setLetterSpacing(0.03f);
+        sec.setPadding(dp(4), dp(22), 0, dp(8));
+        col.addView(sec);
+        LinearLayout tl = new LinearLayout(this);
+        tl.setOrientation(LinearLayout.VERTICAL);
+        tl.setBackground(Ui.round(this, getColor(R.color.card), 24));
+        tl.setPadding(dp(16), dp(4), dp(16), dp(4));
+        java.util.List<Long> used = new java.util.ArrayList<>();
+        for (int w = 1; w <= 2; w++) {
+            long s = f.todaySlot(w);
+            long okT = f.okFor(s);
+            long end = s + f.margin() * Cfg.MIN;
+            String st;
+            int kind;   // 0 bien, 1 pendiente, 2 sin respuesta
+            if (okT > 0) {
+                used.add(okT);
+                st = "Respondió a las " + Notif.hora(okT) + (f.ackedOk() >= okT ? " · Le dijiste que te alegras" : "");
+                kind = 0;
+            } else if (now < s) { st = "Pendiente"; kind = 1; }
+            else if (now < end) { st = "Esperando respuesta"; kind = 1; }
+            else { st = "Sin respuesta"; kind = 2; }
+            timelineRow(tl, "Aviso de las " + Notif.hora(s), st, kind, w == 2);
+        }
+        for (long t : f.okLog()) {
+            if (DateUtils.isToday(t) && !used.contains(t)) timelineRow(tl, "«Estoy bien» por su cuenta", "A las " + Notif.hora(t), 0, true);
+        }
+        col.addView(tl, match());
+
+        TextView next = Ui.text(this, "Próximo aviso: " + when(f.nextSlot(now + 1000)), 13, mute, false);
+        next.setGravity(Gravity.CENTER);
+        next.setPadding(0, dp(24), 0, 0);
+        col.addView(next, match());
+    }
+
+    private View quick(String label, int icon, int bg, int fg, Runnable r) {
+        LinearLayout q = new LinearLayout(this);
+        q.setOrientation(LinearLayout.VERTICAL);
+        q.setGravity(Gravity.CENTER);
+        q.setBackground(Ui.ripple(this, getColor(bg), 24, 0));
+        q.setClickable(true);
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(icon);
+        iv.setImageTintList(android.content.res.ColorStateList.valueOf(getColor(fg)));
+        q.addView(iv, new LinearLayout.LayoutParams(dp(26), dp(26)));
+        TextView t = Ui.text(this, label, 15, getColor(fg), true);
+        t.setPadding(0, dp(6), 0, 0);
+        q.addView(t);
+        q.setOnClickListener(v -> r.run());
+        return q;
+    }
+
+    private void timelineRow(LinearLayout parent, String title, String sub, int kind, boolean last) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(12), 0, dp(12));
+        int bg = kind == 0 ? R.color.mint : kind == 1 ? R.color.lav : R.color.coral;
+        int fg = kind == 0 ? R.color.mintInk : kind == 1 ? R.color.lavInk : R.color.coralInk;
+        TextView d = Ui.text(this, kind == 0 ? "✓" : kind == 1 ? "·" : "!", 15, getColor(fg), true);
+        d.setGravity(Gravity.CENTER);
+        d.setBackground(Ui.round(this, getColor(bg), 999));
+        r.addView(d, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setPadding(dp(12), 0, 0, 0);
+        t.addView(Ui.text(this, title, 15, ink, true));
+        t.addView(Ui.text(this, sub, 13, mute, false));
+        r.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        parent.addView(r);
+        if (parent.getChildCount() > 1) {
+            // separador entre filas
+            View sep = new View(this);
+            sep.setBackgroundColor(line);
+            parent.addView(sep, parent.getChildCount() - 1, new LinearLayout.LayoutParams(-1, 1));
+        }
+    }
+
+    private boolean isNight() {
+        return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** En modo oscuro, oscurece el pastel para que no deslumbre. */
+    private static int blend(int c) {
+        int r = ((c >> 16) & 0xFF) * 35 / 100, gg = ((c >> 8) & 0xFF) * 35 / 100, b = (c & 0xFF) * 35 / 100;
+        return 0xFF000000 | (r << 16) | (gg << 8) | b;
     }
 
     // ---------- Móvil de mamá: pantalla sencilla ----------

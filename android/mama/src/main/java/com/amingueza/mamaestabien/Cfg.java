@@ -92,7 +92,34 @@ final class Cfg {
 
     // ---- estado de mi móvil ----
     long lastOk() { return p.getLong("lastOk", 0); }
-    void setLastOk(long t) { if (t > lastOk()) p.edit().putLong("lastOk", t).apply(); }
+    void setLastOk(long t) {
+        if (t > lastOk()) p.edit().putLong("lastOk", t).apply();
+        // Historial de «Estoy bien» (últimos 30) para el resumen del día
+        java.util.List<Long> l = okLog();
+        if (!l.contains(t)) {
+            l.add(t);
+            java.util.Collections.sort(l);
+            while (l.size() > 30) l.remove(0);
+            StringBuilder sb = new StringBuilder();
+            for (long x : l) sb.append(x).append(',');
+            p.edit().putString("okLog", sb.toString()).apply();
+        }
+    }
+    java.util.List<Long> okLog() {
+        java.util.List<Long> l = new java.util.ArrayList<>();
+        for (String x : p.getString("okLog", "").split(",")) {
+            try { if (!x.isEmpty()) l.add(Long.parseLong(x)); } catch (Exception ignored) { }
+        }
+        return l;
+    }
+    /** Primer «Estoy bien» que cuenta para el aviso «slot», o 0. */
+    long okFor(long slot) {
+        long end = slot + margin() * MIN;
+        for (long t : okLog()) if (t >= slot - EARLY && t <= end) return t;
+        return 0;
+    }
+    /** Hora (en ms) del aviso de hoy número 1 o 2. */
+    long todaySlot(int which) { return at(System.currentTimeMillis(), which == 1 ? t1() : t2(), 0); }
     long notifiedOk() { return p.getLong("notifiedOk", 0); }
     void setNotifiedOk(long t) { p.edit().putLong("notifiedOk", t).apply(); }
     long resolved() { return p.getLong("resolved", 0); }
