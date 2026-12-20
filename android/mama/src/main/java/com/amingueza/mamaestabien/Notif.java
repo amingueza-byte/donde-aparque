@@ -58,19 +58,27 @@ final class Notif {
         PendingIntent fullPi = PendingIntent.getActivity(c, 21, full, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Intent ok = new Intent(c, AlarmReceiver.class).setAction(Sched.ACTION_OK);
         PendingIntent okPi = PendingIntent.getBroadcast(c, 22, ok, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Action okAction = new Notification.Action.Builder(null, "Estoy bien", okPi).build();
+        // Sin «ongoing»: así la notificación pasa también al reloj (Galaxy Watch / Wear OS),
+        // vibra en la muñeca y muestra el botón «Estoy bien» para pulsarlo desde el reloj.
         Notification n = new Notification.Builder(c, CH_ASK)
                 .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle("Hola, ¿qué tal estás?")
+                .setContentTitle("¿Estás bien?")
                 .setContentText("Pulsa «Estoy bien» para que sepan que todo va bien.")
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setColor(0xFFE8618C)
                 .setFullScreenIntent(fullPi, true)
                 .setContentIntent(fullPi)
-                .addAction(new Notification.Action.Builder(null, "Estoy bien", okPi).build())
-                .setOngoing(true)
+                .addAction(okAction)
+                .extend(new Notification.WearableExtender().addAction(okAction))
+                .setLocalOnly(false)
+                .setOnlyAlertOnce(false)
+                .setAutoCancel(false)
                 .build();
-        c.getSystemService(NotificationManager.class).notify(ID_ASK, n);
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.cancel(ID_ASK);          // al repetir el aviso, que vuelva a vibrar también en el reloj
+        nm.notify(ID_ASK, n);
     }
 
     /** Mi móvil: aviso tranquilo de que mamá ha respondido. */
